@@ -1,0 +1,27 @@
+---
+description: Nasıl çalışıyoruz — plan, adım, test, checklist
+alwaysApply: true
+---
+
+# Çalışma akışı
+
+Büyük işte önce kısa plan (ne, hangi dosyalar, risk). Onay veya net talimat gelmeden kodlama.
+
+Küçük adımlarla ilerle. Her şeyi tek seferde bitirmeye çalışma. Emin değilsen sor.
+
+## Kodlarken
+
+- İstenmeyen refactor yok, görev dışı dosyaya dokunma
+- Mevcut kalıplara uy; yeni lib öncesi sor
+- `npm run build` sen alma — kullanıcı alır
+- SQL değişiklikleri `database/` altında `.sql` olarak kalsın
+
+## Bitince
+
+Nasıl test edileceğini yaz (URL, form, beklenen sonuç).
+
+Özellik kapanırken hızlı bak:
+
+Güvenlik: prepared statement, sunucu doğrulama, XSS yok, yüklemede MIME/boyut/rastgele ad, uploads’ta PHP kapalı, rate limit / honeypot, secret sadece `.env`.
+
+Mobil: dar ekranda kullanılabilir, skeleton/boş/hata, Türkçe UI + arama, klavye ve temel a11y.

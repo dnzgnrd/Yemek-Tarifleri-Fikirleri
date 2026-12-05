@@ -1,0 +1,46 @@
+# Uygulama / cron logları (IP yazılmaz — App\Log politikası)
+/var/log/tarifler-*.log
+/var/log/php/tarifler-error.log
+/var/www/tarifler/backend/storage/logs/app.log
+{
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}
+
+# Web sunucusu erişim logları — IP içerir; yolları vhost'a göre değiştir
+# Apache örneği:
+# /var/log/apache2/tarifler-access.log
+# /var/log/apache2/tarifler-error.log
+# {
+#     weekly
+#     rotate 8
+#     compress
+#     delaycompress
+#     missingok
+#     notifempty
+#     sharedscripts
+#     postrotate
+#         /usr/sbin/apachectl graceful > /dev/null 2>&1 || true
+#     endscript
+# }
+
+# Nginx örneği:
+# /var/log/nginx/tarifler.access.log
+# /var/log/nginx/tarifler.error.log
+# {
+#     weekly
+#     rotate 8
+#     compress
+#     delaycompress
+#     missingok
+#     notifempty
+#     sharedscripts
+#     postrotate
+#         [ -s /run/nginx.pid ] && kill -USR1 $(cat /run/nginx.pid)
+#     endscript
+# }

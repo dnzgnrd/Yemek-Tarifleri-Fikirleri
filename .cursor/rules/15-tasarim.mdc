@@ -1,0 +1,17 @@
+---
+description: Tatlı Mutfak — renk, font, kart, ikon, hareket
+globs: frontend/src/**/*.tsx, frontend/src/**/*.css, frontend/tailwind.config.*
+alwaysApply: false
+---
+
+# Tatlı Mutfak
+
+Yumuşak, pastel, yuvarlak. Okunabilirlik önce.
+
+Tam notlar: `tasarim-notlari.md`
+
+- `/` kısa ana; liste `/tarifler` (URL parametreleri)
+- Her kategorinin kendi ikonu (Croissant/Popcorn/Carrot/Fish dahil)
+- Cookie yalnız puan + yedek
+- Kart görseli sabit 4:3; detay kapak max 460px
+- Sadece görünüm; API'ye dokunma

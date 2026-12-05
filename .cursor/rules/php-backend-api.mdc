@@ -1,0 +1,36 @@
+---
+description: PHP API, PDO, uçlar
+globs: backend/**/*.php,database/**/*.sql
+alwaysApply: false
+---
+
+# Backend
+
+Tek giriş: `backend/public/index.php` + Router. JSON cevap. PDO prepared statement zorunlu.
+
+İş mantığı controller’da şişmesin; `src/Services`, `Repositories`, `Resources`.
+
+## Uçlar
+
+| | | |
+|--|--|--|
+| GET | `/api/recipes` | q, category, sort, page |
+| GET | `/api/recipes/{slug}` | detay; gizli/yok → 404; view++ |
+| POST | `/api/recipes` | multipart oluştur; `edit_token` bir kez |
+| POST | `/api/recipes/{slug}/verify-token` | `X-Edit-Token`; yanlış → genel 403; fail → `token_fail` |
+| POST | `/api/recipes/{slug}/edit` | multipart; slug sabit; token yenilenmez |
+| DELETE | `/api/recipes/{slug}` | `X-Edit-Token` |
+| POST/GET | `/api/recipes/{slug}/rating` (+ `/me`) | puan |
+| GET/POST | `/api/recipes/{slug}/comments` | yorum (tek seviye yanıt) |
+| POST | `/api/reports` | rapor |
+| | `/api/admin/...` | raporlar, gizle/sil |
+
+PHP PUT’ta multipart dolmaz → düzenleme POST `/edit`.
+
+Edit token DB’de hash; düz metin sadece create cevabında. Yanlış/yok/gizli için aynı 403 metni. Token loglanmaz.
+
+Puan: `hash(IP + UA + salt)`, salt `.env`.
+
+Şema değişince `database/*.sql`. Soft hide: `is_hidden`. Admin: `ADMIN_TOKEN` Bearer, `hash_equals`.
+
+Güvenlik başlıkları `Response::sendSecurityHeaders`. Upload silmede `UploadPath` realpath kontrolü.

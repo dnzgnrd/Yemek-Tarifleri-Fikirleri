@@ -1,0 +1,42 @@
+---
+description: Proje özeti, stack, klasörler, dil
+alwaysApply: true
+---
+
+# Tarifler
+
+Üyeliksiz tarif sitesi. Herkes ekler, yorumlar, 1–5 puan verir. Düzenleme/silme sadece oluştururken verilen edit token ile.
+
+## Dil
+
+- Arayüz: Türkçe
+- Kod / dosya / API / DB adları: İngilizce
+- Aramada Türkçe karakterler bozulmasın (İ/i, I/ı, Ö/ö, Ü/ü, Ş/ş, Ç/ç, Ğ/ğ)
+
+## Stack
+
+| | |
+|--|--|
+| Frontend | React, TypeScript strict, Vite, Tailwind, React Router, TanStack Query, RHF + zod |
+| Backend | PHP 8.2, framework yok, PDO, JSON API |
+| DB | MySQL (XAMPP) |
+| Deploy | `frontend/dist` statik, PHP sadece `/api` |
+
+Yerel API: Apache → `tarifler.local` (`backend/setup-apache.ps1`). Video/yükleme için `php -S` kullanma.
+
+## Klasörler
+
+```
+frontend/   Vite app
+backend/    public + src
+database/   şema / migration .sql
+```
+
+`.env` repoda yok; `.env.example` güncel kalsın. Yeni paket eklemeden önce sor.
+
+## Kapsam
+
+- Liste: arama, kategori, sıralama, sayfalama
+- Detay: kapak, video, malzeme, adım, puan, yorum
+- Ekleme/düzenleme: medya, dinamik malzeme-adım, edit token
+- Rapor + basit admin (gizle/sil); sesli arama/yazdırma (Web Speech, tr-TR)

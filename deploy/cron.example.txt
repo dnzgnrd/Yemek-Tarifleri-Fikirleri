@@ -1,0 +1,13 @@
+# Yer tutucu crontab örnekleri (kullanıcı: www-data veya deploy kullanıcısı)
+# Yolları kendi kurulumuna göre değiştir.
+
+# Veri azaltma — günde bir (rate_limits 2g; resolved reporter_hash NULL; comments.ip_hash 90g+)
+15 3 * * * /usr/bin/php /var/www/tarifler/bin/purge-rate-limits.php >> /var/log/tarifler-cron.log 2>&1
+
+# Yetim upload tarama (silmeden liste) — haftalık; silmek için --delete ekleme öncesi incele
+30 4 * * 0 /usr/bin/php /var/www/tarifler/bin/find-orphan-uploads.php >> /var/log/tarifler-orphan.log 2>&1
+
+# Disk doluluk uyarısı (örnek; eşik %85)
+0 * * * * df -P /var/www/tarifler | awk 'NR==2 {gsub(/%/,"",$5); if ($5+0>=85) print "DISK_WARN "$5"%"}' >> /var/log/tarifler-disk.log
+
+# Log rotasyonu: logrotate ile (deploy/logrotate.example)

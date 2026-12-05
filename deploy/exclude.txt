@@ -1,0 +1,14 @@
+# rsync/zip dışlama örneği (yayına gönderme)
+.cursor/
+.git/
+tmp-upload-tests/
+backend/dev-tools/
+backend/scripts/
+frontend/node_modules/
+frontend/src/
+**/*.log
+backend/storage/logs/app.log
+backend/.env
+.env
+*.mdc
+agent-transcripts/

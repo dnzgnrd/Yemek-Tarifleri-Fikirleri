@@ -1,0 +1,33 @@
+# Env
+.env
+backend/.env
+
+# Dependencies & build
+frontend/node_modules/
+frontend/dist/
+
+# Uploads (keep folder, ignore files)
+backend/public/uploads/**
+!backend/public/uploads/.htaccess
+!backend/public/uploads/.gitkeep
+!backend/public/uploads/covers/
+!backend/public/uploads/covers/.htaccess
+!backend/public/uploads/covers/.gitkeep
+!backend/public/uploads/covers/thumbs/
+!backend/public/uploads/covers/thumbs/.gitkeep
+!backend/public/uploads/videos/
+!backend/public/uploads/videos/.htaccess
+!backend/public/uploads/videos/.gitkeep
+
+# App logs (keep dir)
+backend/storage/logs/**
+!backend/storage/logs/.gitkeep
+
+tmp-upload-tests/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/

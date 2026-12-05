@@ -1,0 +1,62 @@
+@import "tailwindcss";
+@config "../tailwind.config.js";
+
+@layer base {
+  html {
+    @apply font-body text-base text-ink antialiased sm:text-lg;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply m-0 bg-cream text-ink;
+    background-image: radial-gradient(#ffdce3 2px, transparent 2.5px);
+    background-size: 30px 30px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-display;
+  }
+
+  ::placeholder {
+    color: #7a5a5f;
+    opacity: 1;
+  }
+
+  :focus-visible {
+    outline: 3px solid #d6385a;
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .shadow-candy {
+    box-shadow: 0 6px 0 #f2c6d0;
+  }
+
+  /* Yatay kaydırma: çubuk gizli, dokunma/klavye kaydırması açık */
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

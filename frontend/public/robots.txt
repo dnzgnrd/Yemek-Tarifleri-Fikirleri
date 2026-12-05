@@ -1,0 +1,4 @@
+# Admin yolu burada YAZILMAZ — sunucu X-Robots-Tag: noindex kullanır.
+User-agent: *
+Disallow: /tarif/*/duzenle
+Allow: /

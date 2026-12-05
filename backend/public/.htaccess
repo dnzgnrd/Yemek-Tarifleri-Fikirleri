@@ -1,0 +1,39 @@
+RewriteEngine On
+
+# PHP sürüm sızıntısını kes
+<IfModule mod_headers.c>
+  Header always unset X-Powered-By
+  Header unset X-Powered-By
+</IfModule>
+
+# Video (100 MB) + kapak için PHP yükleme limitleri (Apache + mod_php / XAMPP)
+<IfModule mod_php.c>
+  php_value upload_max_filesize 110M
+  php_value post_max_size 120M
+  php_value max_file_uploads 20
+  php_value max_execution_time 300
+  php_value max_input_time 300
+  php_value memory_limit 256M
+</IfModule>
+<IfModule mod_php8.c>
+  php_value upload_max_filesize 110M
+  php_value post_max_size 120M
+  php_value max_file_uploads 20
+  php_value max_execution_time 300
+  php_value max_input_time 300
+  php_value memory_limit 256M
+</IfModule>
+
+# İstek gövdesi üst sınırı (~120 MB)
+<IfModule mod_security.c>
+  SecRequestBodyLimit 125829120
+</IfModule>
+LimitRequestBody 125829120
+
+# Front controller: var olan dosyalar (uploads) doğrudan servis edilir
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^ index.php [QSA,L]
+</IfModule>

@@ -1,0 +1,12 @@
+---
+description: Görsel dil — Tatlı Mutfak
+globs: frontend/**/*.{tsx,css}
+alwaysApply: false
+---
+
+# Görsel dil
+
+Tema: Tatlı Mutfak. Ayrıntı `tasarim-notlari.md` / `15-tasarim.mdc`.
+
+Fredoka + Nunito, pastel dolgu, şeker gölgesi, FoodIcons.
+Ham hex yazma; token kullan.
