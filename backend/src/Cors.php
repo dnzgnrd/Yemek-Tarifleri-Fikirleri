@@ -30,7 +30,7 @@ final class Cors
         }
 
         header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
-        header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Edit-Token, X-Admin-Token, X-CSRF-Token, X-Request-Id');
+        header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Admin-Token, X-CSRF-Token, X-Request-Id');
         header('Access-Control-Expose-Headers: X-Request-Id, Retry-After');
         header('Access-Control-Max-Age: 86400');
     }

@@ -31,3 +31,4 @@ Thumbs.db
 *.log
 .idea/
 .vscode/
+.cursor/

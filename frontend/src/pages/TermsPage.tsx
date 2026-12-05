@@ -1,7 +1,26 @@
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
+import { isSitePlaceholder, site } from '@/config/site'
+
+function FieldValue({ value }: { value: string }) {
+  return (
+    <span
+      className={
+        isSitePlaceholder(value)
+          ? 'font-extrabold text-tomato'
+          : 'font-extrabold text-ink'
+      }
+    >
+      {value}
+    </span>
+  )
+}
 
 export function TermsPage() {
+  const emailHref = isSitePlaceholder(site.contactEmail)
+    ? undefined
+    : `mailto:${site.contactEmail}`
+
   return (
     <article className="mx-auto max-w-3xl space-y-8 pb-10">
       <Helmet>
@@ -17,9 +36,10 @@ export function TermsPage() {
           Kullanım koşulları
         </h1>
         <p className="text-base text-ink-muted">
-          Herkes tarif ekleyebilir; birlikte güzel bir mutfak tutalım. İşletmeci:{' '}
-          <span className="font-extrabold text-tomato">[DOLDUR — ad/unvan]</span>.
-          Bu metin taslaktır; hukuki danışmanlık alın.
+          Tarif eklemek için hesap gerekir; yorum ve puan herkese açıktır.
+          Birlikte güzel bir mutfak tutalım. İşletmeci:{' '}
+          <FieldValue value={site.operatorName} />. Bu metin taslaktır; hukuki
+          danışmanlık alın.
         </p>
       </header>
 
@@ -51,9 +71,14 @@ export function TermsPage() {
         </h2>
         <p className="text-sm leading-relaxed text-ink">
           Tekrarlayan kötüye kullanım, spam veya yasal ihlalde ilgili içerik
-          kapatılabilir; rate limit ve IP türevi hash ile erişim kısıtlanabilir.
-          Üyelik olmadığı için “hesap kapatma” yerine içerik / erişim kısıtı
-          uygulanır. Üyelik gelirse bu madde güncellenir.
+          gizlenebilir veya silinebilir; rate limit ve IP türevi hash ile
+          erişim kısıtlanabilir. Yönetici hesabı kapatabilir (
+          <code>is_disabled</code>); kapalı hesap giriş yapamaz. Kullanıcı kendi
+          hesabını{' '}
+          <Link to="/hesabim" className="font-extrabold text-tomato underline">
+            Hesabım
+          </Link>{' '}
+          üzerinden silebilir (tarifleri dahil).
         </p>
       </section>
 
@@ -62,13 +87,12 @@ export function TermsPage() {
           Telif / ihlal bildirimi
         </h2>
         <p className="text-sm leading-relaxed text-ink">
-          Telif ihlali şüphesinde içeriği{' '}
+          Telif ihlali şüphesinde tarifi veya yorumu sayfadaki &quot;Bildir&quot;
+          düğmesiyle (sebep: telif) veya{' '}
           <Link to="/iletisim" className="font-extrabold text-tomato underline">
             iletişim
           </Link>{' '}
-          sayfasındaki “Bir içeriği bildir” bölümünden veya sitedeki rapor
-          özelliğiyle (sebep: telif) bildirebilirsiniz. Mevcut akış:{' '}
-          <code>POST /api/reports</code>.
+          üzerinden e-posta ile bildirebilirsiniz.
         </p>
       </section>
 
@@ -77,7 +101,16 @@ export function TermsPage() {
           İletişim
         </h2>
         <p className="text-sm leading-relaxed text-ink">
-          <span className="font-extrabold text-tomato">[DOLDUR — e-posta]</span>
+          {emailHref ? (
+            <a
+              href={emailHref}
+              className="font-extrabold text-tomato underline underline-offset-2"
+            >
+              {site.contactEmail}
+            </a>
+          ) : (
+            <FieldValue value={site.contactEmail} />
+          )}
         </p>
       </section>
     </article>

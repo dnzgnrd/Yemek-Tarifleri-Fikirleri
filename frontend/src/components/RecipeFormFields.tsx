@@ -26,7 +26,11 @@ import {
   getCategoryTheme,
 } from '@/lib/categoryTheme'
 import { formatBytes } from '@/lib/formatBytes'
-import { validateCoverFile, validateVideoFile } from '@/lib/recipeFormSchema'
+import {
+  type CoverRotateDegrees,
+  validateCoverFile,
+  validateVideoFile,
+} from '@/lib/recipeFormSchema'
 import type { Category } from '@/types'
 
 export const recipeFieldClass =
@@ -55,6 +59,7 @@ export interface RecipeFormShape {
   website: string
   cover?: File
   video?: File
+  cover_rotate: CoverRotateDegrees
   remove_video?: boolean
 }
 
@@ -133,6 +138,7 @@ export function RecipeFormFields({
 
   const cover = watch('cover')
   const video = watch('video')
+  const coverRotate = (watch('cover_rotate') ?? 0) as CoverRotateDegrees
   const removeVideo = Boolean(watch('remove_video'))
   const titleValue = watch('title') ?? ''
   const descriptionValue = watch('description') ?? ''
@@ -158,6 +164,12 @@ export function RecipeFormFields({
   }, [cover])
 
   const displayCover = coverPreview ?? (mode === 'edit' ? existingCoverUrl : null)
+  const coverSwapped = coverRotate === 90 || coverRotate === 270
+
+  function bumpCoverRotate() {
+    const next = ((coverRotate + 90) % 360) as CoverRotateDegrees
+    setValue('cover_rotate', next, { shouldDirty: true })
+  }
   const showExistingVideo =
     mode === 'edit' && Boolean(existingVideoUrl) && !removeVideo && !(video instanceof File)
 
@@ -170,6 +182,7 @@ export function RecipeFormFields({
 
   function applyCoverFile(file: File | null, input?: HTMLInputElement | null) {
     clearErrors('cover')
+    setValue('cover_rotate', 0, { shouldDirty: true })
     if (file) {
       const msg = validateCoverFile(file)
       if (msg) {
@@ -553,15 +566,28 @@ export function RecipeFormFields({
                   >
                     {displayCover ? (
                       <div className="flex h-full w-full flex-col items-center justify-between gap-3">
-                        <div className={mediaPreviewFrameClass}>
-                          <ZoomableImage
-                            src={displayCover}
-                            alt="Kapak önizleme"
-                            title={formTitle}
-                            caption={`${formTitle} kapak fotoğrafı`}
-                            className="absolute inset-0 h-full w-full"
-                            imgClassName="h-full w-full object-cover"
-                          />
+                        <div className={`${mediaPreviewFrameClass} overflow-hidden`}>
+                          <div
+                            className={[
+                              'absolute left-1/2 top-1/2',
+                              coverSwapped
+                                ? 'h-[75%] w-[133.333%]'
+                                : 'h-full w-full',
+                            ].join(' ')}
+                            style={{
+                              transform: `translate(-50%, -50%) rotate(${coverRotate}deg)`,
+                              transformOrigin: 'center center',
+                            }}
+                          >
+                            <ZoomableImage
+                              src={displayCover}
+                              alt="Kapak önizleme"
+                              title={formTitle}
+                              caption={`${formTitle} kapak fotoğrafı`}
+                              className="absolute inset-0 h-full w-full"
+                              imgClassName="h-full w-full object-cover"
+                            />
+                          </div>
                         </div>
                         <div className="flex flex-wrap justify-center gap-2">
                           <button
@@ -572,12 +598,22 @@ export function RecipeFormFields({
                           >
                             Değiştir
                           </button>
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            onClick={bumpCoverRotate}
+                            aria-label="Kapağı 90 derece saat yönünde döndür"
+                            className="inline-flex min-h-11 items-center rounded-full bg-paper px-4 py-2 text-sm font-extrabold text-ink shadow-candy focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato"
+                          >
+                            ↻ Döndür
+                          </button>
                           {mode === 'edit' && cover instanceof File ? (
                             <button
                               type="button"
                               disabled={disabled}
                               onClick={() => {
                                 setValue('cover', undefined, { shouldDirty: true })
+                                setValue('cover_rotate', 0, { shouldDirty: true })
                                 if (coverInputRef.current) coverInputRef.current.value = ''
                               }}
                               className="inline-flex min-h-11 items-center rounded-full bg-bubblegum px-4 py-2 text-sm font-extrabold text-ink"

@@ -82,6 +82,53 @@ final class Input
         return self::asString($input[$field], $field);
     }
 
+    /**
+     * POST alanı: yalnızca beyaz listedeki string değerler (dizi/nesne → 422).
+     *
+     * @param list<string> $allowed
+     * @throws ValidationException
+     */
+    public static function postAllowedString(
+        string $field,
+        array $allowed,
+        string $default = '',
+    ): string {
+        if (!array_key_exists($field, $_POST)) {
+            return $default;
+        }
+
+        $raw = $_POST[$field];
+        if (!is_string($raw)) {
+            throw new ValidationException([
+                $field => self::typeMessage($field),
+            ]);
+        }
+
+        if (!in_array($raw, $allowed, true)) {
+            throw new ValidationException([
+                $field => sprintf('%s geçersiz.', $field),
+            ]);
+        }
+
+        return $raw;
+    }
+
+    /**
+     * Kapak döndürme: yalnızca "0","90","180","270" (derece, saat yönü).
+     *
+     * @throws ValidationException
+     */
+    public static function postCoverRotate(): int
+    {
+        $raw = self::postAllowedString(
+            'cover_rotate',
+            ['0', '90', '180', '270'],
+            '0',
+        );
+
+        return (int) $raw;
+    }
+
     private static function typeMessage(string $field): string
     {
         return sprintf('%s parametresi metin (string) olmalı.', $field);

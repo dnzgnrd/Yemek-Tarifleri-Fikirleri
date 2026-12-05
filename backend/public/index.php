@@ -91,6 +91,18 @@ $router->post('/api/auth/logout', static function () use ($auth): void {
 $router->get('/api/auth/me', static function () use ($auth): void {
     $auth->me();
 });
+$router->post('/api/auth/delete-account', static function () use ($auth): void {
+    $auth->deleteAccount();
+});
+$router->post('/api/auth/forgot-password', static function () use ($auth): void {
+    $auth->forgotPassword();
+});
+$router->post('/api/auth/reset-password', static function () use ($auth): void {
+    $auth->resetPassword();
+});
+$router->post('/api/auth/update-email', static function () use ($auth): void {
+    $auth->updateEmail();
+});
 
 $router->get('/api/categories', static function () use ($categories): void {
     $categories->index();
@@ -112,10 +124,6 @@ $router->post('/api/recipes', static function () use ($recipes): void {
     $recipes->store();
 });
 
-$router->post('/api/recipes/{slug}/claim', static function (array $params) use ($recipes): void {
-    $recipes->claim($params);
-});
-
 $router->get('/api/recipes/{slug}/comments', static function (array $params) use ($comments): void {
     $comments->index($params);
 });
@@ -130,10 +138,6 @@ $router->post('/api/recipes/{slug}/rating', static function (array $params) use 
 
 $router->get('/api/recipes/{slug}/rating/me', static function (array $params) use ($ratings): void {
     $ratings->me($params);
-});
-
-$router->post('/api/recipes/{slug}/verify-token', static function (array $params) use ($recipes): void {
-    $recipes->verifyToken($params);
 });
 
 $router->post('/api/recipes/{slug}/edit', static function (array $params) use ($recipes): void {
@@ -178,6 +182,10 @@ $router->post('/api/admin/comments/{id}/unhide', static function (array $params)
 
 $router->delete('/api/admin/comments/{id}', static function (array $params) use ($admin): void {
     $admin->deleteComment($params);
+});
+
+$router->post('/api/admin/users/{id}/disable', static function (array $params) use ($admin): void {
+    $admin->disableUser($params);
 });
 
 $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';

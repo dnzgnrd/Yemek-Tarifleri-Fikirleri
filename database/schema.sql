@@ -23,22 +23,37 @@ CREATE TABLE categories (
 CREATE TABLE users (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   username VARCHAR(32) NOT NULL,
-  username_fold VARCHAR(32) NOT NULL,
+  email VARCHAR(254) NULL,
   password_hash VARCHAR(255) NOT NULL,
   is_disabled TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_users_username_fold (username_fold)
+  UNIQUE KEY uq_users_username (username),
+  UNIQUE KEY uq_users_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_turkish_ci;
+
+CREATE TABLE password_reset_tokens (
+  token_hash CHAR(64) NOT NULL,
+  user_id INT UNSIGNED NOT NULL,
+  expires_at DATETIME NOT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (token_hash),
+  KEY idx_prt_user (user_id),
+  KEY idx_prt_expires (expires_at),
+  CONSTRAINT fk_prt_user
+    FOREIGN KEY (user_id) REFERENCES users (id)
+    ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_turkish_ci;
 
 CREATE TABLE sessions (
-  id CHAR(64) NOT NULL,
+  id_hash CHAR(64) NOT NULL,
   user_id INT UNSIGNED NOT NULL,
   csrf_token CHAR(64) NOT NULL,
+  created_at DATETIME NOT NULL,
+  last_seen_at DATETIME NOT NULL,
   expires_at DATETIME NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
+  PRIMARY KEY (id_hash),
   KEY idx_sessions_user (user_id),
   KEY idx_sessions_expires (expires_at),
   CONSTRAINT fk_sessions_user
@@ -60,7 +75,6 @@ CREATE TABLE recipes (
   servings TINYINT UNSIGNED NULL,
   difficulty ENUM('easy', 'medium', 'hard') NULL,
   author_name VARCHAR(100) NULL,
-  edit_token_hash VARCHAR(255) NOT NULL,
   is_hidden TINYINT(1) NOT NULL DEFAULT 0,
   hidden_at TIMESTAMP NULL DEFAULT NULL,
   report_count INT UNSIGNED NOT NULL DEFAULT 0,
@@ -126,6 +140,7 @@ CREATE TABLE ratings (
 CREATE TABLE comments (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   recipe_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NULL,
   parent_id INT UNSIGNED NULL,
   author_name VARCHAR(100) NOT NULL,
   body TEXT NOT NULL,
@@ -136,12 +151,16 @@ CREATE TABLE comments (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_comments_recipe (recipe_id, created_at),
+  KEY idx_comments_user (user_id),
   KEY idx_comments_parent (parent_id),
   KEY idx_comments_hidden (is_hidden),
   KEY idx_comments_recipe_ip (recipe_id, ip_hash),
   CONSTRAINT fk_comments_recipe
     FOREIGN KEY (recipe_id) REFERENCES recipes (id)
     ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT fk_comments_user
+    FOREIGN KEY (user_id) REFERENCES users (id)
+    ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_comments_parent
     FOREIGN KEY (parent_id) REFERENCES comments (id)
     ON DELETE CASCADE ON UPDATE CASCADE

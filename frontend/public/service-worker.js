@@ -1,7 +1,7 @@
 /* Tarifler PWA — vanilla service worker (ek kütüphane yok) */
 /* global self, caches, fetch, clients */
 
-const CACHE_VERSION = 'tarifler-v3'
+const CACHE_VERSION = 'tarifler-v4'
 const SHELL_CACHE = `${CACHE_VERSION}-shell`
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`
 /** Runtime (JS/CSS/font) üst sınırı — en eski girdiler silinir */
@@ -74,6 +74,13 @@ async function cachePut(request, cacheName, response) {
   }
 }
 
+/** /api (auth dahil) ve /uploads: asla Cache Storage'a yazılmaz — network-only */
+function isNetworkOnlyPath(url) {
+  return (
+    url.pathname.startsWith('/api') || url.pathname.startsWith('/uploads')
+  )
+}
+
 async function handleFetch(event) {
   const { request } = event
   if (request.method !== 'GET') {
@@ -82,7 +89,7 @@ async function handleFetch(event) {
 
   const url = new URL(request.url)
 
-  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/uploads')) {
+  if (isNetworkOnlyPath(url)) {
     return fetch(request)
   }
 
@@ -171,5 +178,18 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') {
     self.skipWaiting()
+    return
+  }
+  if (event.data && event.data.type === 'CLEAR_AUTH_CACHE') {
+    event.waitUntil(
+      (async () => {
+        const keys = await caches.keys()
+        await Promise.all(
+          keys
+            .filter((key) => key.startsWith('tarifler-'))
+            .map((key) => caches.delete(key)),
+        )
+      })(),
+    )
   }
 })

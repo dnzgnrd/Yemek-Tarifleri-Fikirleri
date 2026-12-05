@@ -1,6 +1,6 @@
 # Tarifler
 
-Yemek tarifi sitesi. Tarif ekleme için **kullanıcı hesabı** (kullanıcı adı + şifre); yorum/puan/rapor anonim kalır. Eski tarifler için legacy düzenleme kodu + hesaba bağlama (`claim`) desteklenir.
+Yemek tarifi sitesi. Tarif ekleme için **kullanıcı hesabı** (kullanıcı adı + şifre); yorum/puan/rapor anonim kalır. Düzenleme/silme yalnızca sahip oturumu veya yönetici ile.
 
 - `frontend/` — React + Vite
 - `backend/` — PHP API (`tarifler.local`)
@@ -15,6 +15,8 @@ Yemek tarifi sitesi. Tarif ekleme için **kullanıcı hesabı** (kullanıcı ad�
 
 `php -S` ile video/yükleme testi yapma; Apache kullan.
 
+Kapak JPEG’lerinde telefon yönü için PHP **exif** eklentisi önerilir (`exif_read_data`). Yoksa Orientation atlanır; görseller yeniden kodlanır ama döndürülmez.
+
 ## Yayına gönderme
 
 - Ayrıntılı rehber: [`docs/DEPLOY.md`](docs/DEPLOY.md); örnekler: `deploy/`
@@ -25,20 +27,19 @@ Yemek tarifi sitesi. Tarif ekleme için **kullanıcı hesabı** (kullanıcı ad�
 ## Hukuki / gizlilik
 
 - Sayfalar: `/gizlilik`, `/kullanim-kosullari`, `/iletisim` — işletmeci alanları `[DOLDUR]` ile işaretli. **Hukuki danışmanlık alın**; bu metinler taslaktır.
-- Çerez bannerı gerekip gerekmediği iddia edilmez; zorunlu depolama: oturum çerezi (HttpOnly), CSRF, legacy edit token, yorumcu adı, admin oturumu.
+- Çerez bannerı gerekip gerekmediği iddia edilmez; zorunlu depolama: oturum çerezi (HttpOnly), CSRF, yorumcu adı, admin oturumu.
 - Fontlar kendi sunucudan (`@fontsource`); Google Fonts yok.
 
 ## Hesap / auth
 
-- API: `POST /api/auth/register|login|logout`, `GET /api/auth/me`, `GET /api/me/recipes`, `POST /api/recipes/{slug}/claim`
-- Migration: `database/migrations/2026-12-05_users_and_sessions.sql`
-- FE: `/giris`, `/kayit`, `/tariflerim`
+- API: `POST /api/auth/register|login|logout|delete-account|forgot-password|reset-password|update-email`, `GET /api/auth/me`, `GET /api/me/recipes`
+- Migration: `database/migrations/2026-12-05_auth_stage1.sql`, `2026-12-05_drop_edit_token_hash.sql`, `2026-12-05_email_password_reset.sql`
+- FE: `/giris`, `/kayit`, `/sifremi-unuttum`, `/sifre-sifirla`, `/tariflerim`, `/hesabim`
+- E-posta: kayıt zorunlu; sıfırlama `MAIL_DRIVER=log|mail`, `MAIL_FROM`, `APP_PUBLIC_URL` (bkz. `.env.example`). Yerelde (`MAIL_DRIVER=log`) bağlantı `backend/storage/logs/mail.log` içinde.
 
 ## TODO
 
-- [ ] Kullanım koşulları metnini hesap + ihlalde kapatma için gözden geçir (`[DOLDUR]`).
-- [ ] E-posta / şifre sıfırlama (v2).
-- [ ] Upload testlerini oturum + CSRF ile güncelle (create artık giriş zorunlu).
+- [ ] İşletmeci alanlarını doldur: `frontend/src/config/site.ts` (`contactEmail`, `operatorName`, saklama notları; `postalAddress` isteğe bağlı).
 
 ## PWA
 

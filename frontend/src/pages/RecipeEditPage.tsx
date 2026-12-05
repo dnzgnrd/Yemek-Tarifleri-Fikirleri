@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal'
 import {
   RecipeFormFields,
@@ -11,18 +11,7 @@ import {
 } from '@/components/RecipeFormFields'
 import type { UseFormReturn } from 'react-hook-form'
 import { useAuth } from '@/hooks/useAuth'
-import {
-  ApiRequestError,
-  deleteRecipe,
-  updateRecipe,
-  verifyEditToken,
-} from '@/lib/api'
-import {
-  forgetEditToken,
-  getRememberedEditToken,
-  rememberEditToken,
-} from '@/lib/editTokenStorage'
-import { claimRecipe } from '@/lib/auth'
+import { ApiRequestError, deleteRecipe, updateRecipe } from '@/lib/api'
 import {
   buildRecipeFormData,
   difficultyToForm,
@@ -70,6 +59,7 @@ function recipeToDefaults(recipe: Recipe): RecipeEditFormInput {
     website: '',
     cover: undefined,
     video: undefined,
+    cover_rotate: 0,
     remove_video: false,
   }
 }
@@ -79,18 +69,6 @@ export function RecipeEditPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user, isLoading: authLoading } = useAuth()
-
-  const [asOwner, setAsOwner] = useState(false)
-  const [editToken, setEditToken] = useState<string | null>(null)
-  const [tokenInput, setTokenInput] = useState('')
-  const [rememberToken, setRememberToken] = useState(false)
-  const [tokenError, setTokenError] = useState<string | null>(null)
-  const [tokenBusy, setTokenBusy] = useState(false)
-  const [autoTried, setAutoTried] = useState(false)
-  const [staleTokenPrompt, setStaleTokenPrompt] = useState(false)
-  const [claimBusy, setClaimBusy] = useState(false)
-
-  const unlocked = asOwner || editToken !== null
 
   const [uploadPercent, setUploadPercent] = useState<number | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -104,30 +82,17 @@ export function RecipeEditPage() {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  const gateQuery = useQuery({
+  const recipeQuery = useQuery({
     queryKey: ['recipe', slug],
     queryFn: () => fetchRecipeBySlug(slug),
-    enabled: slug.length > 0,
-    retry: false,
-  })
-
-  useEffect(() => {
-    if (gateQuery.data?.isOwner) {
-      setAsOwner(true)
-    }
-  }, [gateQuery.data?.isOwner])
-
-  const recipeQuery = useQuery({
-    queryKey: ['recipe', slug, 'edit'],
-    queryFn: () => fetchRecipeBySlug(slug),
-    enabled: slug.length > 0 && unlocked,
+    enabled: slug.length > 0 && Boolean(user),
     retry: false,
   })
 
   const categoriesQuery = useQuery({
     queryKey: ['categories'],
     queryFn: fetchCategories,
-    enabled: unlocked,
+    enabled: Boolean(user) && Boolean(recipeQuery.data?.isOwner),
   })
 
   const form = useForm<RecipeEditFormInput, unknown, RecipeEditFormValues>({
@@ -144,6 +109,7 @@ export function RecipeEditPage() {
       ingredients: [{ value: '' }],
       steps: [{ value: '' }],
       website: '',
+      cover_rotate: 0,
       remove_video: false,
     },
     mode: 'onSubmit',
@@ -157,49 +123,7 @@ export function RecipeEditPage() {
     }
   }, [recipeQuery.data, reset])
 
-  useEffect(() => {
-    if (!slug || autoTried || editToken || asOwner) return
-    if (gateQuery.data && gateQuery.data.isLegacy === false) {
-      setAutoTried(true)
-      return
-    }
-    const saved = getRememberedEditToken(slug)
-    if (!saved) {
-      setAutoTried(true)
-      return
-    }
-    let cancelled = false
-    setTokenBusy(true)
-    setTokenError(null)
-    void verifyEditToken(slug, saved)
-      .then(() => {
-        if (!cancelled) setEditToken(saved)
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return
-        if (err instanceof ApiRequestError && err.status === 403) {
-          setStaleTokenPrompt(true)
-          setTokenError('Kod hatalı veya tarif bulunamadı.')
-        } else if (err instanceof ApiRequestError && err.status === 429) {
-          setTokenError(err.message)
-        } else if (err instanceof ApiRequestError && err.status === 0) {
-          setTokenError('Ağ hatası. Tekrar dene.')
-        } else {
-          setTokenError('Doğrulama başarısız. Tekrar dene.')
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setTokenBusy(false)
-          setAutoTried(true)
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [slug, autoTried, editToken, asOwner, gateQuery.data])
-
-  const leaveGuard = uploading || (unlocked && formState.isDirty)
+  const leaveGuard = uploading || formState.isDirty
 
   useEffect(() => {
     if (!leaveGuard) return
@@ -211,41 +135,8 @@ export function RecipeEditPage() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [leaveGuard])
 
-  async function handleVerify(e: FormEvent) {
-    e.preventDefault()
-    const code = tokenInput.trim()
-    if (!code || !slug) return
-    setTokenBusy(true)
-    setTokenError(null)
-    setStaleTokenPrompt(false)
-    try {
-      await verifyEditToken(slug, code)
-      setEditToken(code)
-      if (rememberToken) {
-        rememberEditToken(slug, code)
-      }
-    } catch (err) {
-      if (err instanceof ApiRequestError) {
-        if (err.status === 403) {
-          setTokenError('Kod hatalı veya tarif bulunamadı.')
-          if (getRememberedEditToken(slug)) setStaleTokenPrompt(true)
-        } else if (err.status === 429) {
-          setTokenError(err.message)
-        } else if (err.status === 0) {
-          setTokenError('Ağ hatası. Tekrar dene.')
-        } else {
-          setTokenError(err.message)
-        }
-      } else {
-        setTokenError('Doğrulama başarısız. Tekrar dene.')
-      }
-    } finally {
-      setTokenBusy(false)
-    }
-  }
-
   async function upload(formData: FormData) {
-    if (!unlocked || !slug) return
+    if (!slug) return
     setFormError(null)
     setNetworkFailed(false)
     setUploading(true)
@@ -256,7 +147,6 @@ export function RecipeEditPage() {
 
     try {
       await updateRecipe(slug, formData, {
-        editToken: editToken ?? undefined,
         signal: controller.signal,
         onProgress: setUploadPercent,
       })
@@ -306,32 +196,12 @@ export function RecipeEditPage() {
     await upload(fd)
   })
 
-  async function handleClaim() {
-    if (!editToken || !slug || !user) return
-    setClaimBusy(true)
-    setFormError(null)
-    try {
-      await claimRecipe(slug, editToken)
-      forgetEditToken(slug)
-      setAsOwner(true)
-      setEditToken(null)
-      await queryClient.invalidateQueries({ queryKey: ['recipe', slug] })
-    } catch (err) {
-      setFormError(
-        err instanceof ApiRequestError ? err.message : 'Hesaba bağlama başarısız.',
-      )
-    } finally {
-      setClaimBusy(false)
-    }
-  }
-
   async function handleDelete() {
-    if (!unlocked || !slug) return
+    if (!slug) return
     setDeleting(true)
     setDeleteError(null)
     try {
-      await deleteRecipe(slug, editToken ?? undefined)
-      if (editToken) forgetEditToken(slug)
+      await deleteRecipe(slug)
       await queryClient.invalidateQueries({ queryKey: ['recipes'] })
       await queryClient.invalidateQueries({ queryKey: ['me', 'recipes'] })
       queryClient.removeQueries({ queryKey: ['recipe', slug] })
@@ -371,131 +241,21 @@ export function RecipeEditPage() {
     )
   }
 
-  if (!unlocked) {
-    if (authLoading || gateQuery.isLoading) {
-      return <p className="text-ink-muted">Yükleniyor…</p>
-    }
+  if (authLoading) {
+    return <p className="text-ink-muted">Yükleniyor…</p>
+  }
 
-    if (
-      gateQuery.data &&
-      gateQuery.data.isLegacy === false &&
-      !gateQuery.data.isOwner
-    ) {
-      return (
-        <section className="mx-auto max-w-[520px] space-y-4 py-8 text-center">
-          <Helmet>
-            <title>Yetki yok | Tarifler</title>
-            <meta name="robots" content="noindex, nofollow" />
-          </Helmet>
-          <h1 className="font-display text-2xl font-semibold text-ink">
-            Bu tarifi düzenleyemezsin
-          </h1>
-          <p className="text-ink-muted">Yalnızca tarif sahibi düzenleyebilir.</p>
-          <Link to={`/tarif/${slug}`} className="font-extrabold text-tomato underline">
-            Tarife dön
-          </Link>
-        </section>
-      )
-    }
-
-    return (
-      <section className="mx-auto max-w-[520px] space-y-6">
-        <Helmet>
-          <title>Tarifi düzenle | Tarifler</title>
-          <meta name="robots" content="noindex, nofollow" />
-        </Helmet>
-        <div className="space-y-4 rounded-[28px] bg-paper p-6 shadow-candy">
-          <header className="space-y-2">
-            <h1 className="font-display text-[clamp(28px,5vw,36px)] font-semibold text-ink">
-              Düzenleme kodunu gir
-            </h1>
-            <p className="text-ink-muted">
-              Hesap öncesi tarifler için. Yeni tarifler için giriş yapıp Tariflerim’den
-              düzenle. Kod tarayıcıya yalnızca sen işaretlersen kaydedilir.
-            </p>
-          </header>
-
-          {tokenBusy && !autoTried ? (
-            <p className="text-sm text-ink-muted" aria-live="polite">
-              Kayıtlı kod deneniyor…
-            </p>
-          ) : null}
-
-          <form onSubmit={(e) => void handleVerify(e)} className="space-y-4">
-            <div>
-              <label
-                className="mb-1 block text-[15px] font-extrabold text-ink"
-                htmlFor="edit-token"
-              >
-                Düzenleme kodu
-              </label>
-              <input
-                id="edit-token"
-                type="text"
-                inputMode="text"
-                autoComplete="off"
-                spellCheck={false}
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                disabled={tokenBusy}
-                className="w-full rounded-[18px] border-0 bg-cream px-4 py-3 font-mono text-base text-ink outline-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-0 focus-visible:outline-tomato"
-                placeholder="Yapıştır…"
-              />
-            </div>
-            <label className="flex items-start gap-2 text-sm text-ink">
-              <input
-                type="checkbox"
-                className="mt-1 size-[18px] rounded border-[3px] border-[#E3A862]"
-                checked={rememberToken}
-                disabled={tokenBusy}
-                onChange={(e) => setRememberToken(e.target.checked)}
-              />
-              <span>Bu tarayıcıda hatırla (varsayılan kapalı)</span>
-            </label>
-            {tokenError ? (
-              <div
-                className="rounded-2xl border border-berry/40 bg-berry/5 p-3 text-sm font-bold text-berry"
-                role="alert"
-              >
-                <p>{tokenError}</p>
-                {staleTokenPrompt ? (
-                  <button
-                    type="button"
-                    className="mt-2 text-tomato underline"
-                    onClick={() => {
-                      forgetEditToken(slug)
-                      setStaleTokenPrompt(false)
-                      setTokenError(null)
-                    }}
-                  >
-                    Kayıtlı kodu bu tarayıcıdan sil
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            <button
-              type="submit"
-              disabled={tokenBusy || tokenInput.trim() === ''}
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-tomato px-6 py-3 text-sm font-extrabold text-paper shadow-btn-primary hover:bg-tomato-dark focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato disabled:opacity-60 sm:w-auto"
-            >
-              {tokenBusy ? 'Doğrulanıyor…' : 'Devam'}
-            </button>
-          </form>
-        </div>
-
-        <Link
-          to={`/tarif/${slug}`}
-          className="inline-block text-sm text-ink-muted hover:text-ink"
-        >
-          ← Tarife dön
-        </Link>
-      </section>
-    )
+  if (!user) {
+    return <Navigate to="/giris" replace state={{ from: `/tarif/${slug}/duzenle` }} />
   }
 
   if (recipeQuery.isLoading) {
     return (
       <div className="mx-auto max-w-2xl animate-pulse space-y-4" aria-busy aria-label="Yükleniyor">
+        <Helmet>
+          <title>Tarifini düzenle | Tarifler</title>
+          <meta name="robots" content="noindex, nofollow" />
+        </Helmet>
         <div className="h-8 w-1/2 rounded bg-cream-dark" />
         <div className="h-40 rounded bg-cream-dark" />
         <div className="h-24 rounded bg-cream-dark" />
@@ -506,6 +266,10 @@ export function RecipeEditPage() {
   if (recipeQuery.isError || !recipeQuery.data) {
     return (
       <section className="py-10 text-center">
+        <Helmet>
+          <title>Tarif yüklenemedi | Tarifler</title>
+          <meta name="robots" content="noindex, nofollow" />
+        </Helmet>
         <h1 className="font-display text-2xl font-semibold text-ink">Tarif yüklenemedi</h1>
         <p className="mt-2 text-ink-muted">
           {recipeQuery.error instanceof ApiRequestError
@@ -519,6 +283,24 @@ export function RecipeEditPage() {
         >
           Tekrar dene
         </button>
+      </section>
+    )
+  }
+
+  if (!recipeQuery.data.isOwner) {
+    return (
+      <section className="mx-auto max-w-[520px] space-y-4 py-8 text-center">
+        <Helmet>
+          <title>Yetki yok | Tarifler</title>
+          <meta name="robots" content="noindex, nofollow" />
+        </Helmet>
+        <h1 className="font-display text-2xl font-semibold text-ink">
+          Bu tarifi düzenleyemezsin
+        </h1>
+        <p className="text-ink-muted">Yalnızca tarif sahibi düzenleyebilir.</p>
+        <Link to={`/tarif/${slug}`} className="font-extrabold text-tomato underline">
+          Tarife dön
+        </Link>
       </section>
     )
   }
@@ -543,19 +325,6 @@ export function RecipeEditPage() {
           Bağlantı aynı kalır:{' '}
           <span className="font-mono text-ink">/tarif/{slug}</span>
         </p>
-        {user && editToken && recipe.isLegacy ? (
-          <div className="rounded-2xl bg-cream p-3 text-sm text-ink">
-            <p className="font-extrabold">Bu tarif henüz hesabına bağlı değil.</p>
-            <button
-              type="button"
-              disabled={claimBusy}
-              onClick={() => void handleClaim()}
-              className="mt-2 font-extrabold text-tomato underline underline-offset-2 disabled:opacity-60"
-            >
-              {claimBusy ? 'Bağlanıyor…' : 'Hesabıma bağla (önerilir)'}
-            </button>
-          </div>
-        ) : null}
       </header>
 
       <form onSubmit={onSubmit} className="space-y-6" noValidate>

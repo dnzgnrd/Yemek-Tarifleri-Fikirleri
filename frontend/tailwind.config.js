@@ -49,6 +49,23 @@ export default {
         'btn-secondary': '0 4px 0 #D9A52B',
         'btn-secondary-press': '0 2px 0 #D9A52B',
       },
+      keyframes: {
+        // Idle: hareket ~%0–15 (~0,7s), kalan ~4,1s bekleme → toplam 4,8s
+        'donut-bounce': {
+          '0%, 15%, 100%': { transform: 'translateY(0) scale(1, 1)' },
+          '5%': { transform: 'translateY(-16%) scale(0.97, 1.06)' },
+          '10%': { transform: 'translateY(0) scale(1.1, 0.86)' },
+          '13%': { transform: 'translateY(-4%) scale(0.99, 1.02)' },
+        },
+        'donut-spin': {
+          '0%': { transform: 'rotate(0deg)' },
+          '100%': { transform: 'rotate(360deg)' },
+        },
+      },
+      animation: {
+        'donut-bounce': 'donut-bounce 4.8s ease-in-out infinite',
+        'donut-spin': 'donut-spin 0.7s ease-in-out 1',
+      },
     },
   },
   plugins: [],

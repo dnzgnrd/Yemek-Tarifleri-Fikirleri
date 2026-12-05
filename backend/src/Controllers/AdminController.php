@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Log;
 use App\Response;
 use App\Services\AdminService;
+use App\Services\DisableUserService;
 use App\Services\ForbiddenException;
 use App\Services\NotFoundException;
 use App\Services\RateLimitException;
@@ -17,6 +18,7 @@ final class AdminController
 {
     public function __construct(
         private readonly AdminService $admin = new AdminService(),
+        private readonly DisableUserService $disableUser = new DisableUserService(),
     ) {
     }
 
@@ -93,6 +95,32 @@ final class AdminController
     public function deleteComment(array $params): void
     {
         $this->runCommentAction($params, fn (int $id) => $this->admin->deleteComment($id), null, true);
+    }
+
+    /**
+     * @param array<string, string> $params
+     */
+    public function disableUser(array $params): void
+    {
+        $id = filter_var($params['id'] ?? '', FILTER_VALIDATE_INT);
+        if ($id === false || $id < 1) {
+            Response::error('Geçersiz kullanıcı.', 400);
+        }
+
+        try {
+            $result = $this->disableUser->disableById((int) $id, true);
+            Response::json(['data' => $result, 'error' => null]);
+        } catch (ForbiddenException $e) {
+            Response::error($e->getMessage(), 403);
+        } catch (NotFoundException $e) {
+            Response::error($e->getMessage(), 404);
+        } catch (ValidationException $e) {
+            Response::fail($e->errors(), 422);
+        } catch (RateLimitException $e) {
+            Response::fail($e->getMessage(), 429, $e->retryAfter());
+        } catch (\Throwable $e) {
+            Response::serverError($e);
+        }
     }
 
     /**

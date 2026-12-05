@@ -8,7 +8,6 @@ use App\Log;
 use App\Repositories\RecipeRepository;
 use App\Response;
 use App\Services\AuthSession;
-use App\Services\ClaimRecipeService;
 use App\Services\CreateRecipeService;
 use App\Services\DeleteRecipeService;
 use App\Services\ForbiddenException;
@@ -21,10 +20,8 @@ use App\Services\UnauthorizedException;
 use App\Services\UpdateRecipeService;
 use App\Services\UploadException;
 use App\Services\ValidationException;
-use App\Services\VerifyEditTokenService;
 use App\Support\ClientHash;
 use App\Support\Input;
-use App\Support\JsonBody;
 
 final class RecipeController
 {
@@ -33,8 +30,6 @@ final class RecipeController
         private readonly CreateRecipeService $creator = new CreateRecipeService(),
         private readonly UpdateRecipeService $updater = new UpdateRecipeService(),
         private readonly DeleteRecipeService $deleter = new DeleteRecipeService(),
-        private readonly VerifyEditTokenService $verifier = new VerifyEditTokenService(),
-        private readonly ClaimRecipeService $claimer = new ClaimRecipeService(),
         private readonly AuthSession $session = new AuthSession(),
         private readonly RateLimiter $rateLimiter = new RateLimiter(),
     ) {
@@ -155,31 +150,6 @@ final class RecipeController
         }
     }
 
-    /**
-     * @param array<string, string> $params
-     */
-    public function claim(array $params): void
-    {
-        $slug = trim($params['slug'] ?? '');
-        try {
-            $result = $this->claimer->handle($slug, JsonBody::read());
-            Response::json(['data' => $result, 'error' => null]);
-        } catch (UnauthorizedException $e) {
-            Response::fail($e->getMessage(), 401);
-        } catch (RateLimitException $e) {
-            Response::fail($e->getMessage(), 429, $e->retryAfter());
-        } catch (ForbiddenException $e) {
-            Response::fail($e->getMessage(), 403);
-        } catch (ValidationException $e) {
-            Response::fail($e->errors(), 422);
-        } catch (\TypeError $e) {
-            Log::error($e, ['kind' => 'type_error']);
-            Response::fail(['_form' => 'Geçersiz istek formatı.'], 422);
-        } catch (\Throwable $e) {
-            Response::serverError($e);
-        }
-    }
-
     public function store(): void
     {
         try {
@@ -205,27 +175,6 @@ final class RecipeController
                 Response::fail([$field => $e->getMessage()], $e->status());
             }
             Response::fail($e->getMessage(), $e->status());
-        } catch (\TypeError $e) {
-            Log::error($e, ['kind' => 'type_error']);
-            Response::fail(['_form' => 'Geçersiz istek formatı.'], 422);
-        } catch (\Throwable $e) {
-            Response::serverError($e);
-        }
-    }
-
-    /**
-     * @param array<string, string> $params
-     */
-    public function verifyToken(array $params): void
-    {
-        $slug = trim($params['slug'] ?? '');
-        try {
-            $result = $this->verifier->handle($slug);
-            Response::json(['data' => $result, 'error' => null]);
-        } catch (RateLimitException $e) {
-            Response::fail($e->getMessage(), 429, $e->retryAfter());
-        } catch (ForbiddenException $e) {
-            Response::fail($e->getMessage(), 403);
         } catch (\TypeError $e) {
             Log::error($e, ['kind' => 'type_error']);
             Response::fail(['_form' => 'Geçersiz istek formatı.'], 422);

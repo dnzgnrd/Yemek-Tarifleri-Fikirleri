@@ -1,8 +1,10 @@
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { Layout } from '@/components/Layout'
+import { AccountPage } from '@/pages/AccountPage'
 import { AdminPage } from '@/pages/AdminPage'
 import { ContactPage } from '@/pages/ContactPage'
 import { HomePage } from '@/pages/HomePage'
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { MyRecipesPage } from '@/pages/MyRecipesPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -12,6 +14,7 @@ import { RecipeEditPage } from '@/pages/RecipeEditPage'
 import { RecipeFormPage } from '@/pages/RecipeFormPage'
 import { RecipeListPage } from '@/pages/RecipeListPage'
 import { RegisterPage } from '@/pages/RegisterPage'
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage'
 import { TermsPage } from '@/pages/TermsPage'
 
 function LegacyEditRedirect() {
@@ -33,6 +36,9 @@ export default function App() {
           <Route path="tariflerim" element={<MyRecipesPage />} />
           <Route path="giris" element={<LoginPage />} />
           <Route path="kayit" element={<RegisterPage />} />
+          <Route path="sifremi-unuttum" element={<ForgotPasswordPage />} />
+          <Route path="sifre-sifirla" element={<ResetPasswordPage />} />
+          <Route path="hesabim" element={<AccountPage />} />
           <Route path="gizlilik" element={<PrivacyPage />} />
           <Route path="kullanim-kosullari" element={<TermsPage />} />
           <Route path="iletisim" element={<ContactPage />} />

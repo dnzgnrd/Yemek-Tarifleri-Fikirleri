@@ -8,14 +8,13 @@ use App\Database;
 use PDO;
 
 /**
- * Tarif düzenleme/silme: sahip oturumu (+CSRF), admin token, veya legacy edit_token (user_id NULL).
+ * Tarif düzenleme/silme: sahip oturumu (+CSRF+Origin) veya admin token.
  */
 final class RecipeAuth
 {
     public function __construct(
         private readonly AuthSession $session = new AuthSession(),
         private readonly AdminAuth $admin = new AdminAuth(),
-        private readonly EditTokenAuth $editToken = new EditTokenAuth(),
     ) {
     }
 
@@ -40,22 +39,19 @@ final class RecipeAuth
 
         $row = $this->fetchBySlug($slug);
         if ($row === null) {
-            return $this->editToken->requireRecipe($slug);
+            throw new ForbiddenException();
         }
 
         $ownerId = $row['user_id'] !== null ? (int) $row['user_id'] : null;
         $current = $this->session->userId();
 
-        if ($ownerId !== null) {
-            if ($current !== null && $current === $ownerId) {
-                $this->session->requireCsrf();
+        if ($ownerId !== null && $current !== null && $current === $ownerId) {
+            $this->session->requireCsrfAndOrigin();
 
-                return $row;
-            }
-            throw new ForbiddenException();
+            return $row;
         }
 
-        return $this->editToken->requireRecipe($slug);
+        throw new ForbiddenException();
     }
 
     /**
@@ -67,7 +63,7 @@ final class RecipeAuth
             'SELECT id, user_id, category_id, title, slug, description,
                     cover_image_path, video_path,
                     prep_time_minutes, cook_time_minutes, servings, difficulty,
-                    author_name, edit_token_hash, is_hidden,
+                    author_name, is_hidden,
                     view_count, avg_rating, rating_count,
                     created_at, updated_at
              FROM recipes

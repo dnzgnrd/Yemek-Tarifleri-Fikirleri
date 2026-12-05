@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Database;
 use App\Repositories\RecipeRepository;
 use App\Support\ClientHash;
+use App\Support\Input;
 use App\Support\Text;
 use App\Support\UploadPath;
 
@@ -35,9 +36,11 @@ final class UpdateRecipeService
             throw new HoneypotException();
         }
 
+        // RecipeAuth: sahip CSRF+Origin veya admin
         $recipe = $this->auth->requireEditableRecipe($slug);
         $recipeId = (int) $recipe['id'];
         $data = $this->validator->validate($_POST);
+        $coverRotate = Input::postCoverRotate();
 
         $updateKey = hash('sha256', ClientHash::fromRequest() . ':' . $slug);
         $this->rateLimiter->consume(
@@ -58,7 +61,16 @@ final class UpdateRecipeService
 
         try {
             if ($this->hasUploadedFile('cover')) {
-                $cover = $this->covers->store($_FILES['cover']);
+                $cover = $this->covers->store($_FILES['cover'], $coverRotate);
+                $newFiles[] = $cover['absolutePath'];
+                $newFiles[] = $cover['thumbAbsolutePath'];
+                $newCoverRel = $cover['relativePath'];
+            } elseif (
+                $coverRotate !== 0
+                && is_string($oldCover)
+                && $oldCover !== ''
+            ) {
+                $cover = $this->covers->rotateExisting($oldCover, $coverRotate);
                 $newFiles[] = $cover['absolutePath'];
                 $newFiles[] = $cover['thumbAbsolutePath'];
                 $newCoverRel = $cover['relativePath'];

@@ -3,7 +3,6 @@ import {
   createRecipe,
   deleteRecipe,
   updateRecipe,
-  verifyEditToken,
 } from '@/lib/api'
 import { createComment, getComments } from '@/lib/comments'
 import { getMyRating, rateRecipe } from '@/lib/ratings'
@@ -17,7 +16,6 @@ export {
   getMyRating,
   rateRecipe,
   updateRecipe,
-  verifyEditToken,
 }
 export type { CreateRecipeResult, CreateRecipeUploadOptions } from '@/lib/api'
 export type { CreateCommentInput } from '@/lib/comments'

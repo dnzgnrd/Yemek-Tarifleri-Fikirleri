@@ -1,7 +1,27 @@
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
+import { isSitePlaceholder, site } from '@/config/site'
+
+function FieldValue({ value }: { value: string }) {
+  return (
+    <span
+      className={
+        isSitePlaceholder(value)
+          ? 'font-extrabold text-tomato'
+          : 'font-extrabold text-ink'
+      }
+    >
+      {value}
+    </span>
+  )
+}
 
 export function PrivacyPage() {
+  const hasAddress = site.postalAddress.trim() !== ''
+  const emailHref = isSitePlaceholder(site.contactEmail)
+    ? undefined
+    : `mailto:${site.contactEmail}`
+
   return (
     <article className="mx-auto max-w-3xl space-y-8 pb-10">
       <Helmet>
@@ -18,9 +38,9 @@ export function PrivacyPage() {
         </h1>
         <p className="text-base text-ink-muted">
           Tatlı Mutfak defterimizde neyin tutulduğunu açıkça yazıyoruz. Bu metin
-          hukuki danışmanlık yerine geçmez; işletmeci bilgileri{' '}
-          <span className="font-extrabold text-tomato">[DOLDUR]</span> ile
-          işaretlidir.
+          hukuki danışmanlık yerine geçmez; işletmeci ve saklama alanları{' '}
+          <code className="text-sm">frontend/src/config/site.ts</code> içinden
+          yönetilir.
         </p>
       </header>
 
@@ -30,14 +50,25 @@ export function PrivacyPage() {
         </h2>
         <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-ink">
           <li>
-            Ad / unvan: <span className="font-extrabold text-tomato">[DOLDUR]</span>
+            Ad / unvan: <FieldValue value={site.operatorName} />
           </li>
-          <li>
-            Adres: <span className="font-extrabold text-tomato">[DOLDUR]</span>
-          </li>
+          {hasAddress ? (
+            <li>
+              Adres: <FieldValue value={site.postalAddress} />
+            </li>
+          ) : null}
           <li>
             E-posta:{' '}
-            <span className="font-extrabold text-tomato">[DOLDUR]</span>
+            {emailHref ? (
+              <a
+                href={emailHref}
+                className="font-extrabold text-tomato underline underline-offset-2"
+              >
+                {site.contactEmail}
+              </a>
+            ) : (
+              <FieldValue value={site.contactEmail} />
+            )}
           </li>
         </ul>
       </section>
@@ -47,9 +78,9 @@ export function PrivacyPage() {
           2. İşleme amacı
         </h2>
         <p className="text-sm leading-relaxed text-ink">
-          Tarif paylaşımı, yorum ve puanlama, kötüye kullanımın önlenmesi (rate
-          limit, otomatik gizleme), güvenlik olaylarının izlenmesi ve site
-          işletiminin sürdürülmesi.
+          Hesap ile tarif paylaşımı, yorum ve puanlama, kötüye kullanımın
+          önlenmesi (rate limit, otomatik gizleme), güvenlik olaylarının
+          izlenmesi ve site işletiminin sürdürülmesi.
         </p>
       </section>
 
@@ -59,15 +90,26 @@ export function PrivacyPage() {
         </h2>
         <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink">
           <li>
-            <strong>Kullanıcı hesabı</strong>: kullanıcı adı + şifre özeti
-            (<code>password_hash</code>); oturum çerezi (HttpOnly) ve CSRF
-            jetonu. E-posta toplanmaz (v1).
+            <strong>Kullanıcı hesabı</strong>: kullanıcı adı (ASCII), e-posta
+            (şifre sıfırlama) ve şifre özeti (<code>password_hash</code>,
+            Argon2id / bcrypt). Sıfırlama jetonu sunucuda yalnızca hash olarak
+            tutulur (kısa ömürlü). Hesap silme:{' '}
+            <Link to="/hesabim" className="font-extrabold text-tomato underline">
+              Hesabım
+            </Link>{' '}
+            sayfasından şifre onayı ile.
+          </li>
+          <li>
+            <strong>Oturum</strong>: HttpOnly çerezde oturum kimliği; sunucuda
+            kimliğin SHA-256 özeti, CSRF jetonu, mutlak (~14 gün) ve boşta (~7
+            gün) süre. Çıkış veya hesap silmede oturumlar silinir.
           </li>
           <li>
             <strong>Tarif / yorum içeriği</strong> ve isteğe bağlı takma ad
-            (yazar adı): sunucuda saklanır. Yeni tarifler hesap sahibine
-            (<code>user_id</code>) bağlanır; eski anonim tarifler için
-            düzenleme kodu (legacy) geçerlidir.
+            (yazar adı): sunucuda saklanır. Tarifler hesap sahibine (
+            <code>user_id</code>) bağlanır; düzenleme/silme yalnızca sahip
+            oturumu veya yönetici ile. Yorum / puan / rapor v1’de anonimdir (
+            <code>comments.user_id</code> kullanılmaz).
           </li>
           <li>
             <strong>HMAC hash’ler</strong> (ham IP tutulmaz; anahtar{' '}
@@ -91,7 +133,8 @@ export function PrivacyPage() {
           </li>
           <li>
             <strong>Yüklenen görseller / video</strong>: sunucu{' '}
-            <code>uploads/</code> alanında.
+            <code>uploads/</code> alanında. Hesap veya tarif silinince ilişkili
+            medya kaldırılır.
           </li>
           <li>
             <strong>Puan ve rapor kayıtları</strong>: puan skoru, rapor sebebi /
@@ -108,21 +151,20 @@ export function PrivacyPage() {
             erişim kayıtları <em>IP adresi içerir</em>; uygulama veritabanından
             ayrıdır. Saklama: logrotate (
             <code>deploy/logrotate.example</code>) — önerilen ~8 hafta; kesin süre:{' '}
-            <span className="font-extrabold text-tomato">[DOLDUR]</span>
+            <FieldValue value={site.accessLogRetention} />
           </li>
           <li>
             <strong>Cloudflare</strong> kullanılıyorsa Cloudflare kendi trafik /
             güvenlik kaydını tutar (bizim DB/hash alanlarından bağımsız);
             politikaları ayrıca geçerlidir.{' '}
-            <span className="font-extrabold text-tomato">
-              [DOLDUR — Cloudflare kullanılıyor mu?]
-            </span>
+            <FieldValue value={site.cloudflareUsage} />
           </li>
           <li>
-            <strong>Tarayıcı depolaması (zorunlu işlevsel)</strong>: düzenleme
-            kodu (edit token), isteğe bağlı yorumcu adı, admin oturum jetonu
-            (sessionStorage). Ayrı pazarlama çerezi kullanılmaz; çerez bannerı
-            gerekip gerekmediği konusunda iddia yok — hukuki danışmanlık alın.
+            <strong>Tarayıcı depolaması (zorunlu işlevsel)</strong>: oturum
+            çerezi (HttpOnly), bellek içi CSRF jetonu, isteğe bağlı yorumcu adı,
+            admin oturum jetonu (sessionStorage). Ayrı pazarlama çerezi
+            kullanılmaz; çerez bannerı gerekip gerekmediği konusunda iddia yok —
+            hukuki danışmanlık alın.
           </li>
           <li>
             <strong>Sesli arama / yazma</strong>: Web Speech API kullanıldığında
@@ -138,8 +180,8 @@ export function PrivacyPage() {
         </h2>
         <p className="text-sm leading-relaxed text-ink">
           Barındırma / CDN / e-posta sağlayıcı:{' '}
-          <span className="font-extrabold text-tomato">[DOLDUR]</span>. Google
-          Fonts kullanılmaz; fontlar kendi sunucudan yüklenir.
+          <FieldValue value={site.hostingProvider} />. Google Fonts kullanılmaz;
+          fontlar kendi sunucudan yüklenir.
         </p>
       </section>
 
@@ -149,9 +191,14 @@ export function PrivacyPage() {
         </h2>
         <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-ink">
           <li>
+            <strong>Hesap</strong>: siz silene veya yönetici kapatana (
+            <code>is_disabled</code>) kadar. Hesap silinince kullanıcı satırı,
+            oturumlar ve sahip olunan tarifler + medya kalıcı silinir.
+          </li>
+          <li>
             Tarif / yorum içeriği ve medya: silinene veya yönetici kaldırana
             kadar; yasal yükümlülük:{' '}
-            <span className="font-extrabold text-tomato">[DOLDUR]</span>
+            <FieldValue value={site.contentLegalRetention} />
           </li>
           <li>
             <strong>Hash alanları (saklama)</strong>:
@@ -179,19 +226,19 @@ export function PrivacyPage() {
           </li>
           <li>
             Uygulama güvenlik logları (IP’siz):{' '}
-            <span className="font-extrabold text-tomato">[DOLDUR — örn. 30/90 gün]</span>
+            <FieldValue value={site.appSecurityLogRetention} />
           </li>
           <li>
             Web sunucusu erişim logları (IP’li): logrotate —{' '}
-            <span className="font-extrabold text-tomato">[DOLDUR — örn. ~8 hafta]</span>
+            <FieldValue value={site.webAccessLogRetention} />
           </li>
           <li>
             Cloudflare logları (varsa): sağlayıcı politikası —{' '}
-            <span className="font-extrabold text-tomato">[DOLDUR]</span>
+            <FieldValue value={site.cloudflareLogPolicy} />
           </li>
           <li>
-            Tarayıcıdaki edit token / yorumcu adı: siz silene kadar veya tarayıcı
-            verisi temizlenene kadar.
+            Tarayıcıdaki yorumcu adı / admin jetonu: siz silene kadar veya
+            tarayıcı verisi temizlenene kadar.
           </li>
         </ul>
       </section>
@@ -202,12 +249,15 @@ export function PrivacyPage() {
         </h2>
         <p className="text-sm leading-relaxed text-ink">
           KVKK kapsamındaki erişim, düzeltme, silme, itiraz vb. haklarınız için
-          başvurun. Üyelik olmadığı için içerik silme: oluştururken verilen{' '}
-          <strong>düzenleme kodu</strong> ile veya{' '}
+          başvurun. Hesap ve tariflerinizi{' '}
+          <Link to="/hesabim" className="font-extrabold text-tomato underline">
+            Hesabım
+          </Link>{' '}
+          / Tariflerim üzerinden silebilir veya{' '}
           <Link to="/iletisim" className="font-extrabold text-tomato underline">
             iletişim
           </Link>{' '}
-          yoluyla.
+          yoluyla başvurabilirsiniz.
         </p>
       </section>
 
@@ -217,12 +267,22 @@ export function PrivacyPage() {
         </h2>
         <p className="text-sm leading-relaxed text-ink">
           E-posta:{' '}
-          <span className="font-extrabold text-tomato">[DOLDUR]</span> · Adres:{' '}
-          <span className="font-extrabold text-tomato">[DOLDUR]</span>
-        </p>
-        <p className="text-xs text-ink-muted">
-          Not: Kullanıcı hesabı özelliği eklendiğinde bu sayfa güncellenecektir
-          (bkz. proje README / TODO).
+          {emailHref ? (
+            <a
+              href={emailHref}
+              className="font-extrabold text-tomato underline underline-offset-2"
+            >
+              {site.contactEmail}
+            </a>
+          ) : (
+            <FieldValue value={site.contactEmail} />
+          )}
+          {hasAddress ? (
+            <>
+              {' '}
+              · Adres: <FieldValue value={site.postalAddress} />
+            </>
+          ) : null}
         </p>
       </section>
     </article>

@@ -24,63 +24,73 @@ INSERT INTO categories (name, slug, sort_order) VALUES
   ('Vejetaryen', 'vejetaryen', 9),
   ('Deniz Ürünleri', 'deniz-urunleri', 10);
 
--- edit_token_hash: yalnızca seed placeholder (gerçek token üretilmez)
+-- Seed tarifleri system kullanıcısına bağlanır (giriş kapalı).
 -- 6 gizli test, 5 sıfır puanlı (rating yok), diğerlerine puan
 -- Not: placeholder turuncu/gökyüzü demo videosu yok (video_path NULL)
 
+INSERT INTO users (username, password_hash, is_disabled)
+SELECT 'system',
+  '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi',
+  1
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'system');
+
+UPDATE users SET is_disabled = 1 WHERE username = 'system';
+
+SET @system_id := (SELECT id FROM users WHERE username = 'system' LIMIT 1);
+
 INSERT INTO recipes (
-  id, category_id, title, slug, description,
+  id, user_id, category_id, title, slug, description,
   cover_image_path, video_path,
   prep_time_minutes, cook_time_minutes, servings, difficulty,
-  author_name, edit_token_hash, is_hidden, hidden_at, view_count,
+  author_name, is_hidden, hidden_at, view_count,
   created_at, updated_at
 ) VALUES
 (
-  1, 1, 'Mercimek Çorbası', 'mercimek-corbasi',
+  1, @system_id, 1, 'Mercimek Çorbası', 'mercimek-corbasi',
   'Evde herkesin sevdiği kıvamında kırmızı mercimek çorbası. Limon ve nane ile servis edilir.',
   NULL, NULL,
   15, 30, 4, 'easy',
-  'Ayşe Demir', 'seed-hash-mercimek', 0, NULL, 12,
+  'Ayşe Demir', 0, NULL, 12,
   DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)
 ),
 (
-  2, 3, 'Fırın Sütlaç', 'firin-sutlac',
+  2, @system_id, 3, 'Fırın Sütlaç', 'firin-sutlac',
   'Üzeri hafif yanık, içi kremamsı klasik fırın sütlaç.',
   NULL, NULL,
   20, 45, 6, 'medium',
-  'Mehmet Kaya', 'seed-hash-sutlac', 0, NULL, 48,
+  'Mehmet Kaya', 0, NULL, 48,
   DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)
 ),
 (
-  3, 2, 'İzmir Köfte', 'izmir-kofte',
+  3, @system_id, 2, 'İzmir Köfte', 'izmir-kofte',
   'Patates ve domates sosuyla fırında pişen İzmir köfte.',
   NULL, NULL,
   25, 40, 4, 'medium',
-  'Zeynep Aksoy', 'seed-hash-kofte', 0, NULL, 30,
+  'Zeynep Aksoy', 0, NULL, 30,
   DATE_SUB(NOW(), INTERVAL 8 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)
 ),
 (
-  4, 4, 'Çoban Salata', 'coban-salata',
+  4, @system_id, 4, 'Çoban Salata', 'coban-salata',
   'Domates, salatalık, biber ve soğanla ferah bir çoban salata.',
   NULL, NULL,
   15, 0, 4, 'easy',
-  'Elif Yıldız', 'seed-hash-salata', 0, NULL, 7,
+  'Elif Yıldız', 0, NULL, 7,
   DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)
 ),
 (
-  5, 5, 'Menemen', 'menemen',
+  5, @system_id, 5, 'Menemen', 'menemen',
   'Sade, domatesli menemen. Puanı henüz yok — yeni paylaşıldı.',
   NULL, NULL,
   10, 15, 2, 'easy',
-  'Can Öztürk', 'seed-hash-menemen', 0, NULL, 3,
+  'Can Öztürk', 0, NULL, 3,
   DATE_SUB(NOW(), INTERVAL 3 HOUR), DATE_SUB(NOW(), INTERVAL 3 HOUR)
 ),
 (
-  6, 6, 'Poğaça (Gizli Test)', 'pogaca-gizli-test',
+  6, @system_id, 6, 'Poğaça (Gizli Test)', 'pogaca-gizli-test',
   'Bu tarif is_hidden=1; API detayda 404 dönmeli, listede görünmemeli.',
   NULL, NULL,
   30, 25, 8, 'easy',
-  'Admin Test', 'seed-hash-pogaca', 1, NOW(), 0,
+  'Admin Test', 1, NOW(), 0,
   DATE_SUB(NOW(), INTERVAL 10 DAY), DATE_SUB(NOW(), INTERVAL 10 DAY)
 );
 

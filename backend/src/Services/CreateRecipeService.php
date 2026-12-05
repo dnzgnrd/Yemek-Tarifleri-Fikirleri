@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Config;
 use App\Database;
 use App\Support\ClientHash;
+use App\Support\Input;
 use App\Support\Slug;
 use App\Support\Text;
 
@@ -27,7 +28,7 @@ final class CreateRecipeService
     public function handle(): array
     {
         $user = $this->session->requireUser();
-        $this->session->requireCsrf();
+        $this->session->requireCsrfAndOrigin();
 
         $this->assertPostSizeOk();
 
@@ -39,6 +40,7 @@ final class CreateRecipeService
         }
 
         $data = $this->validator->validate($_POST);
+        $coverRotate = Input::postCoverRotate();
 
         if (!isset($_FILES['cover']) || !is_array($_FILES['cover'])) {
             throw new ValidationException(['cover' => 'Kapak görseli zorunludur.']);
@@ -47,13 +49,35 @@ final class CreateRecipeService
         $this->assertGlobalCreateAllowed();
         $this->assertDiskSpace();
 
-        $clientHash = ClientHash::fromRequest();
-        $this->rateLimiter->consume('recipe_create', $clientHash, 3, 3600);
+        // Girişli: IP saatte 10 (CGNAT); kullanıcı başına günlük limit
+        $ipMax = Config::int('RECIPE_CREATE_PER_HOUR', 10);
+        if ($ipMax < 1) {
+            $ipMax = 10;
+        }
+        $this->rateLimiter->consume(
+            'recipe_create',
+            ClientHash::fromRequest(),
+            $ipMax,
+            3600,
+        );
+
+        $userMax = Config::int('USER_CREATE_PER_DAY', 10);
+        if ($userMax < 1) {
+            $userMax = 10;
+        }
+        $userHash = hash('sha256', 'user:' . $user['id']);
+        $this->rateLimiter->consume(
+            'recipe_create_user',
+            $userHash,
+            $userMax,
+            86400,
+            'Bugünkü tarif ekleme sınırına ulaştın. Yarın tekrar dene.',
+        );
 
         $savedFiles = [];
 
         try {
-            $cover = $this->covers->store($_FILES['cover']);
+            $cover = $this->covers->store($_FILES['cover'], $coverRotate);
             $savedFiles[] = $cover['absolutePath'];
             $savedFiles[] = $cover['thumbAbsolutePath'];
 
@@ -64,11 +88,6 @@ final class CreateRecipeService
                 $videoPath = $video['relativePath'];
             }
 
-            // Hesaplı tarif: düz edit_token dönülmez; kolon NOT NULL kaldığı için rastgele hash
-            $editHash = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
-            if ($editHash === false) {
-                throw new \RuntimeException('password_hash failed');
-            }
             $slug = Slug::unique($data['title']);
 
             $pdo = Database::connection();
@@ -80,12 +99,12 @@ final class CreateRecipeService
                         user_id, category_id, title, slug, description,
                         cover_image_path, video_path,
                         prep_time_minutes, cook_time_minutes, servings, difficulty,
-                        author_name, edit_token_hash, is_hidden, view_count
+                        author_name, is_hidden, view_count
                      ) VALUES (
                         :user_id, :category_id, :title, :slug, :description,
                         :cover, :video,
                         :prep, :cook, :servings, :difficulty,
-                        :author, :edit_hash, 0, 0
+                        :author, 0, 0
                      )'
                 );
                 $stmt->execute([
@@ -101,7 +120,6 @@ final class CreateRecipeService
                     'servings' => $data['servings'],
                     'difficulty' => $data['difficulty'],
                     'author' => $data['author_name'],
-                    'edit_hash' => $editHash,
                 ]);
 
                 $recipeId = (int) $pdo->lastInsertId();

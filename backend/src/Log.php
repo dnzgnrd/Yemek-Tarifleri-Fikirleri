@@ -93,7 +93,7 @@ final class Log
         $blocked = [
             'token', 'password', 'pass', 'secret', 'authorization',
             'cookie', 'cookies', 'body', 'ip', 'remote_addr', 'raw_ip',
-            'edit_token', 'admin_token', 'authorization_header',
+            'admin_token', 'authorization_header',
         ];
         $lower = strtolower($key);
 

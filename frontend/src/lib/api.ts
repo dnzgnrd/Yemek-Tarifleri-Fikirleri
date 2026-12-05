@@ -35,8 +35,6 @@ export class ApiRequestError extends Error {
 
 export interface CreateRecipeResult {
   slug: string
-  /** Legacy; hesaplı oluşturmada yok */
-  edit_token?: string
 }
 
 type EnvelopeError = string | Record<string, string>
@@ -161,11 +159,6 @@ export async function apiRequestEnvelopeAware<T>(
   return payload as T
 }
 
-interface VerifyTokenEnvelope {
-  data: { valid: true } | null
-  error: EnvelopeError | null
-}
-
 interface DeleteRecipeEnvelope {
   data: { deleted: true } | null
   error: EnvelopeError | null
@@ -174,7 +167,6 @@ interface DeleteRecipeEnvelope {
 export interface RecipeUploadOptions {
   onProgress?: (percent: number) => void
   signal?: AbortSignal
-  editToken?: string
 }
 
 export type CreateRecipeUploadOptions = RecipeUploadOptions
@@ -222,9 +214,6 @@ function sendMultipartXhr<T>(
     xhr.open(method, url)
     xhr.withCredentials = true
     xhr.setRequestHeader('Accept', 'application/json')
-    if (options.editToken) {
-      xhr.setRequestHeader('X-Edit-Token', options.editToken)
-    }
     const csrf = getCsrfToken()
     if (csrf) {
       xhr.setRequestHeader('X-CSRF-Token', csrf)
@@ -283,41 +272,11 @@ export function createRecipe(
   })
 }
 
-export async function verifyEditToken(slug: string, editToken: string): Promise<void> {
-  try {
-    const payload = await apiRequestEnvelopeAware<VerifyTokenEnvelope>(
-      `/api/recipes/${encodeURIComponent(slug)}/verify-token`,
-      {
-        method: 'POST',
-        headers: { 'X-Edit-Token': editToken },
-      },
-    )
-    if (!payload?.data?.valid) {
-      throw new ApiRequestError('Kod hatalı veya tarif bulunamadı.', 403)
-    }
-  } catch (err) {
-    if (err instanceof ApiRequestError) {
-      if (err.status === 403) {
-        throw new ApiRequestError('Kod hatalı veya tarif bulunamadı.', 403)
-      }
-      if (err.status === 429) {
-        const seconds = err.retryAfter ?? 0
-        const message =
-          seconds > 0
-            ? `Çok fazla hatalı deneme, ${seconds} saniye sonra tekrar dene`
-            : 'Çok fazla hatalı deneme, bir süre sonra tekrar dene'
-        throw new ApiRequestError(message, 429, { retryAfter: err.retryAfter })
-      }
-    }
-    throw err
-  }
-}
-
-/** Multipart tarif güncelleme — XHR ilerleme; sahip oturumunda editToken gerekmez */
+/** Multipart tarif güncelleme — XHR ilerleme; sahip oturumu gerekir */
 export function updateRecipe(
   slug: string,
   formData: FormData,
-  options: RecipeUploadOptions & { editToken?: string } = {},
+  options: RecipeUploadOptions = {},
 ): Promise<import('@/types').Recipe> {
   return sendMultipartXhr(
     'POST',
@@ -333,19 +292,11 @@ export function updateRecipe(
   )
 }
 
-export async function deleteRecipe(
-  slug: string,
-  editToken?: string,
-): Promise<void> {
-  const headers: Record<string, string> = {}
-  if (editToken) {
-    headers['X-Edit-Token'] = editToken
-  }
+export async function deleteRecipe(slug: string): Promise<void> {
   const payload = await apiRequestEnvelopeAware<DeleteRecipeEnvelope>(
     `/api/recipes/${encodeURIComponent(slug)}`,
     {
       method: 'DELETE',
-      headers,
     },
   )
   if (!payload?.data?.deleted) {

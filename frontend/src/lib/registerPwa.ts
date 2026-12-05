@@ -22,6 +22,26 @@ function watchWorker(worker: ServiceWorker): void {
   })
 }
 
+/**
+ * Çıkış / hesap silme: SW'ye kullanıcı önbelleğini temizle mesajı.
+ * Dev'de SW yoksa no-op.
+ */
+export function clearAuthCaches(): void {
+  if (!('serviceWorker' in navigator)) return
+  const controller = navigator.serviceWorker.controller
+  if (controller) {
+    controller.postMessage({ type: 'CLEAR_AUTH_CACHE' })
+    return
+  }
+  void caches.keys().then((keys) =>
+    Promise.all(
+      keys
+        .filter((k) => k.startsWith('tarifler-'))
+        .map((k) => caches.delete(k)),
+    ),
+  )
+}
+
 /** Yeni SW'yi etkinleştirip sayfayı yeniler. */
 export function applyPwaUpdate(): void {
   const waiting = registrationRef?.waiting

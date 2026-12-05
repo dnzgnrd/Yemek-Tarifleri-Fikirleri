@@ -1,39 +1,31 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, useSyncExternalStore } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { CommentList } from '@/components/CommentList'
-import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal'
 import { Cookie } from '@/components/icons/FoodIcons'
 import { ZoomableImage } from '@/components/ImageLightbox'
 import { RatingInput } from '@/components/RatingInput'
 import { ReportButton } from '@/components/ReportButton'
-import { ApiRequestError, deleteRecipe } from '@/lib/api'
+import { ApiRequestError } from '@/lib/api'
 import {
   categoryBgClass,
   getCategoryTheme,
 } from '@/lib/categoryTheme'
-import {
-  forgetEditToken,
-  getRememberedEditToken,
-  hasRememberedEditToken,
-} from '@/lib/editTokenStorage'
 import { formatDifficulty, formatRelativeTr } from '@/lib/format'
 import { fetchRecipeBySlug } from '@/lib/recipes'
+import { scaleIngredientAmount } from '@/lib/scaleIngredientAmount'
 import type { Ingredient, Recipe } from '@/types'
 
-function subscribeStorage(onStoreChange: () => void) {
-  window.addEventListener('storage', onStoreChange)
-  return () => window.removeEventListener('storage', onStoreChange)
+const PORTION_MIN = 1
+const PORTION_MAX = 100
+
+function clampPortion(n: number): number {
+  return Math.min(PORTION_MAX, Math.max(PORTION_MIN, Math.round(n)))
 }
 
 export function RecipeDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>()
-  const hasToken = useSyncExternalStore(
-    subscribeStorage,
-    () => (slug ? hasRememberedEditToken(slug) : false),
-    () => false,
-  )
 
   const query = useQuery({
     queryKey: ['recipe', slug],
@@ -78,38 +70,24 @@ export function RecipeDetailPage() {
   const recipe = query.data
   if (!recipe) return null
 
-  const canManage = Boolean(recipe.isOwner) || hasToken
-
-  return (
-    <RecipeDetailBody
-      recipe={recipe}
-      canManage={canManage}
-      hasToken={hasToken}
-      slug={slug}
-    />
-  )
+  return <RecipeDetailBody recipe={recipe} slug={slug} />
 }
 
 function RecipeDetailBody({
   recipe,
-  canManage,
-  hasToken,
   slug,
 }: {
   recipe: Recipe
-  canManage: boolean
-  hasToken: boolean
   slug: string
 }) {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
+  const originalServings =
+    recipe.servings != null && recipe.servings >= 1 ? recipe.servings : null
+  const [portion, setPortion] = useState(() =>
+    originalServings != null ? clampPortion(originalServings) : PORTION_MIN,
+  )
   const [coverFailed, setCoverFailed] = useState(false)
   const [videoFailed, setVideoFailed] = useState(false)
   const [checked, setChecked] = useState<Record<string, boolean>>({})
-  const [deleteOpen, setDeleteOpen] = useState(false)
-  const [deleteConfirm, setDeleteConfirm] = useState('')
-  const [deleting, setDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
   const theme = getCategoryTheme(
     recipe.categorySlug,
     recipe.categoryId,
@@ -117,6 +95,15 @@ function RecipeDetailBody({
   )
   const Icon = theme.icon
   const showCover = Boolean(recipe.coverImageUrl) && !coverFailed
+
+  useEffect(() => {
+    if (originalServings != null) {
+      setPortion(clampPortion(originalServings))
+    }
+  }, [originalServings, recipe.id])
+
+  const scaleFactor =
+    originalServings != null ? portion / originalServings : 1
 
   const totalMinutes =
     (recipe.prepTimeMinutes ?? 0) + (recipe.cookTimeMinutes ?? 0)
@@ -143,37 +130,6 @@ function RecipeDetailBody({
 
   function ingredientKey(item: Ingredient, index: number): string {
     return String(item.id ?? `${item.sortOrder}-${item.name}-${index}`)
-  }
-
-  async function handleDelete() {
-    const token = hasToken ? getRememberedEditToken(slug) : undefined
-    if (!recipe.isOwner && !token) return
-    setDeleting(true)
-    setDeleteError(null)
-    try {
-      await deleteRecipe(slug, token ?? undefined)
-      if (token) forgetEditToken(slug)
-      await queryClient.invalidateQueries({ queryKey: ['recipes'] })
-      await queryClient.invalidateQueries({ queryKey: ['me', 'recipes'] })
-      queryClient.removeQueries({ queryKey: ['recipe', slug] })
-      navigate('/', { state: { toast: 'Tarif silindi' } })
-    } catch (err) {
-      if (err instanceof ApiRequestError) {
-        if (err.status === 403) {
-          setDeleteError('Bu işlem için yetkin yok veya tarif bulunamadı.')
-        } else if (err.status === 429) {
-          setDeleteError(err.message)
-        } else if (err.status === 0) {
-          setDeleteError('Ağ hatası. Tekrar dene.')
-        } else {
-          setDeleteError(err.message || 'Silme başarısız.')
-        }
-      } else {
-        setDeleteError('Silme başarısız.')
-      }
-    } finally {
-      setDeleting(false)
-    }
   }
 
   return (
@@ -327,20 +283,85 @@ function RecipeDetailBody({
       ) : null}
 
       <div className="flex flex-wrap items-start gap-7">
-        <aside className="w-full max-w-full flex-[0_1_340px] rounded-[28px] bg-butter p-6 shadow-candy lg:sticky lg:top-6">
+        <aside className="w-full max-w-full min-w-0 flex-[0_1_340px] rounded-[28px] bg-butter p-6 shadow-candy lg:sticky lg:top-6">
           <h2 className="font-display text-[26px] font-semibold text-ink">
             Malzemeler
           </h2>
+
+          {originalServings != null ? (
+            <div className="mt-3 space-y-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span
+                  className="text-sm font-extrabold text-ink"
+                  id="portion-label"
+                >
+                  Porsiyon
+                </span>
+                <div
+                  className="inline-flex items-center"
+                  role="group"
+                  aria-labelledby="portion-label"
+                >
+                  <button
+                    type="button"
+                    aria-label="Porsiyon azalt"
+                    disabled={portion <= PORTION_MIN}
+                    onClick={() => setPortion((p) => clampPortion(p - 1))}
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-xl font-extrabold text-ink hover:bg-cream disabled:opacity-40 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato"
+                  >
+                    −
+                  </button>
+                  <span
+                    className="inline-block w-10 shrink-0 text-center text-lg font-extrabold tabular-nums text-ink"
+                    aria-live="polite"
+                  >
+                    {portion}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Porsiyon artır"
+                    disabled={portion >= PORTION_MAX}
+                    onClick={() => setPortion((p) => clampPortion(p + 1))}
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-xl font-extrabold text-ink hover:bg-cream disabled:opacity-40 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato"
+                  >
+                    +
+                  </button>
+                </div>
+                {portion !== originalServings ? (
+                  <button
+                    type="button"
+                    onClick={() => setPortion(originalServings)}
+                    className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-extrabold text-tomato underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato"
+                  >
+                    Sıfırla
+                  </button>
+                ) : null}
+              </div>
+              <p className="text-xs font-bold text-ink-muted">
+                (orijinal: {originalServings} kişilik)
+              </p>
+              <p className="text-xs leading-snug text-ink-muted">
+                Miktarlar yaklaşık hesaplanır; baharat ve süreleri tadına göre
+                ayarla.
+              </p>
+            </div>
+          ) : null}
+
           <ul className="mt-4 space-y-3">
             {recipe.ingredients.map((item, index) => {
               const key = ingredientKey(item, index)
               const id = `ing-${key}`
               const isOn = Boolean(checked[key])
+              const scaled = scaleIngredientAmount(
+                item.amount,
+                item.name,
+                scaleFactor,
+              )
               return (
-                <li key={key}>
+                <li key={key} className="min-w-0">
                   <label
                     htmlFor={id}
-                    className="flex cursor-pointer items-start gap-3 text-ink"
+                    className="flex min-w-0 cursor-pointer items-start gap-3 text-ink"
                   >
                     <input
                       id={id}
@@ -353,13 +374,13 @@ function RecipeDetailBody({
                     />
                     <span
                       className={[
-                        'leading-snug',
+                        'min-w-0 flex-1 break-words leading-snug',
                         isOn ? 'text-ink-muted line-through opacity-70' : '',
                       ].join(' ')}
                     >
-                      {item.name}
-                      {item.amount ? (
-                        <span className="text-ink-muted"> — {item.amount}</span>
+                      {scaled.name}
+                      {scaled.amount ? (
+                        <span className="text-ink-muted"> — {scaled.amount}</span>
                       ) : null}
                     </span>
                   </label>
@@ -403,55 +424,7 @@ function RecipeDetailBody({
           targetId={recipe.id}
           label="Bu tarifi rapor et"
         />
-        {canManage ? (
-          <>
-            <Link
-              to={`/tarif/${slug}/duzenle`}
-              className="font-medium text-tomato underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato"
-            >
-              Tarifini düzenle
-            </Link>
-            <button
-              type="button"
-              onClick={() => {
-                setDeleteConfirm('')
-                setDeleteError(null)
-                setDeleteOpen(true)
-              }}
-              className="font-medium text-berry underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-berry"
-            >
-              Sil
-            </button>
-          </>
-        ) : recipe.isLegacy ? (
-          <Link
-            to={`/tarif/${slug}/duzenle`}
-            className="underline-offset-2 hover:text-ink hover:underline focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato"
-          >
-            Bu tarif senin mi? Düzenle veya sil (eski kod)
-          </Link>
-        ) : null}
       </div>
-
-      <ConfirmDeleteModal
-        open={deleteOpen}
-        title="Tarifi sil"
-        recipeTitle={recipe.title}
-        confirmValue={deleteConfirm}
-        onConfirmValueChange={setDeleteConfirm}
-        confirming={deleting}
-        error={deleteError}
-        onClose={() => {
-          if (!deleting) {
-            setDeleteOpen(false)
-            setDeleteConfirm('')
-            setDeleteError(null)
-          }
-        }}
-        onConfirm={() => {
-          void handleDelete()
-        }}
-      />
     </article>
   )
 }

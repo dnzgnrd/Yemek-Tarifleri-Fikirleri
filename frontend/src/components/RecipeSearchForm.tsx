@@ -466,8 +466,11 @@ export function RecipeSearchForm({
       ref={rootRef}
       onSubmit={onSubmit}
       className={[
-        'relative flex w-full flex-col gap-1.5 rounded-full bg-paper shadow-candy sm:flex-row sm:items-center',
-        compact ? 'mx-auto max-w-2xl p-1' : 'mx-auto max-w-2xl p-2',
+        'relative flex w-full flex-col overflow-visible rounded-full bg-paper shadow-candy sm:flex-row sm:items-center',
+        // Mobilde (kolon) yan/alt padding eşit; düğme gölgesi için sıkı p-1 yalnızca sm+ satırda
+        compact
+          ? 'mx-auto max-w-2xl gap-2 p-2 sm:gap-1.5 sm:p-1'
+          : 'mx-auto max-w-2xl gap-2 p-2 sm:gap-1.5',
       ].join(' ')}
     >
       <div ref={anchorRef} className="flex min-w-0 flex-1 items-center gap-1">
@@ -517,7 +520,7 @@ export function RecipeSearchForm({
       <button
         type="submit"
         className={[
-          'inline-flex shrink-0 items-center justify-center rounded-full bg-saffron text-base font-extrabold text-ink shadow-btn-secondary transition duration-150 ease-out motion-safe:active:translate-y-0.5 motion-safe:active:shadow-btn-secondary-press focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato',
+          'inline-flex w-full shrink-0 items-center justify-center rounded-full bg-saffron text-base font-extrabold text-ink shadow-btn-secondary transition duration-150 ease-out motion-safe:active:translate-y-0.5 motion-safe:active:shadow-btn-secondary-press focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato sm:w-auto',
           compact ? 'min-h-10 px-5 py-2' : 'min-h-11 px-6 py-3 sm:px-7',
         ].join(' ')}
       >

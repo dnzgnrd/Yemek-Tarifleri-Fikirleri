@@ -13,6 +13,24 @@ Gerçek alan adı, IP veya parola yazma; aşağıdaki yer tutucuları kendi orta
 
 Örnek config: `deploy/apache-vhost.example.conf`, `deploy/nginx.example.conf`.
 
+## Veritabanı yedek (migration öncesi)
+
+Migration uygulamadan önce yerel/prod dump al:
+
+```bash
+mysqldump -u root tarifler > /var/backups/tarifler-before-auth-stage1-$(date +%F).sql
+```
+
+Windows (XAMPP) örneği:
+
+```powershell
+& C:\xampp\mysql\bin\mysqldump.exe --host=127.0.0.1 -uroot tarifler -r "$env:USERPROFILE\Desktop\tarifler-backup-$(Get-Date -Format yyyyMMdd).sql"
+```
+
+Auth migration’lar (yedek sonrası sırayla):
+- `database/migrations/2026-12-05_auth_stage1.sql`
+- `database/migrations/2026-12-05_drop_edit_token_hash.sql`
+
 ## Yayın öncesi kontrol listesi
 
 - [ ] `APP_ENV=production`
@@ -43,6 +61,8 @@ Meta CSP `frame-ancestors` uygulamaz. Sunucuda gerçek başlıklar kullan:
 
 Örnek: `deploy/php.ini.production.example`  
 `display_errors=Off`, `log_errors=On`, upload/post limitleri video boyutuna uygun.
+
+Kapak yükleme: GD zorunlu; telefon JPEG yönü için **exif** eklentisini açın (`extension=exif`). Yoksa EXIF Orientation uygulanmaz (sessizce atlanır), PNG/WebP etkilenmez.
 
 ## Veritabanı yedek / geri yükleme
 

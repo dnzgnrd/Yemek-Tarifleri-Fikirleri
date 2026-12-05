@@ -14,7 +14,14 @@ function isStandaloneDisplay(): boolean {
 }
 
 /** beforeinstallprompt ile "Uygulamayı yükle" — yüklüyse gizlenir. */
-export function InstallPwaButton() {
+export function InstallPwaButton({
+  className,
+  menuItem = false,
+}: {
+  className?: string
+  /** Mobil menü satırı: tam genişlik, "Yükle" metni */
+  menuItem?: boolean
+} = {}) {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(
     null,
   )
@@ -65,14 +72,25 @@ export function InstallPwaButton() {
           }
         })()
       }}
-      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-sm font-extrabold text-ink shadow-candy hover:bg-cream focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato disabled:opacity-60 sm:px-4"
+      className={
+        className ??
+        (menuItem
+          ? 'inline-flex min-h-11 w-full items-center gap-2 rounded-full px-3 text-sm font-extrabold text-ink underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato disabled:opacity-60'
+          : 'inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-paper px-3 py-1.5 text-sm font-extrabold text-ink shadow-candy hover:bg-cream focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato disabled:opacity-60 sm:px-4')
+      }
       aria-label="Uygulamayı cihazına yükle"
     >
       <Download className="size-4 shrink-0" aria-hidden />
-      <span className="hidden sm:inline">
-        {busy ? 'Yükleniyor…' : 'Uygulamayı yükle'}
-      </span>
-      <span className="sm:hidden">{busy ? '…' : 'Yükle'}</span>
+      {menuItem ? (
+        <span>{busy ? 'Yükleniyor…' : 'Yükle'}</span>
+      ) : (
+        <>
+          <span className="hidden sm:inline">
+            {busy ? 'Yükleniyor…' : 'Uygulamayı yükle'}
+          </span>
+          <span className="sm:hidden">{busy ? '…' : 'Yükle'}</span>
+        </>
+      )}
     </button>
   )
 }

@@ -28,7 +28,13 @@ final class UploadPath
         }
 
         if (is_file($safe)) {
-            @unlink($safe);
+            clearstatcache(true, $safe);
+            if (!@unlink($safe) && is_file($safe)) {
+                // Windows kilit: kısa gecikmeyle bir kez daha dene
+                usleep(50_000);
+                clearstatcache(true, $safe);
+                @unlink($safe);
+            }
         }
     }
 

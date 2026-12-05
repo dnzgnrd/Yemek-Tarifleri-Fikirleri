@@ -102,6 +102,12 @@ const recipeFieldsSchema = z.object({
     .max(50, 'Adımlar 1-50 öğe olmalı.'),
   website: z.string().default(''),
   video: optionalVideo,
+  cover_rotate: z.union([
+    z.literal(0),
+    z.literal(90),
+    z.literal(180),
+    z.literal(270),
+  ]).default(0),
 })
 
 export const recipeFormSchema = recipeFieldsSchema.extend({
@@ -112,6 +118,8 @@ export const recipeEditFormSchema = recipeFieldsSchema.extend({
   cover: optionalCover,
   remove_video: z.boolean().default(false),
 })
+
+export type CoverRotateDegrees = 0 | 90 | 180 | 270
 
 /** @deprecated create için recipeFormSchema kullan */
 export type RecipeFormValues = z.output<typeof recipeFormSchema>
@@ -162,6 +170,7 @@ export function buildRecipeFormData(
     website?: string
     cover?: File
     video?: File
+    cover_rotate?: CoverRotateDegrees
   },
   options?: { removeVideo?: boolean },
 ): FormData {
@@ -183,6 +192,8 @@ export function buildRecipeFormData(
     'steps',
     JSON.stringify(values.steps.map((s) => s.value.trim()).filter(Boolean)),
   )
+  const rotate = values.cover_rotate ?? 0
+  fd.set('cover_rotate', String(rotate))
   if (values.cover instanceof File) {
     fd.set('cover', values.cover)
   }

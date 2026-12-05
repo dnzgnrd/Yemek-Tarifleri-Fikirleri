@@ -9,16 +9,21 @@ use App\Repositories\SessionRepository;
 use App\Repositories\UserRepository;
 
 /**
- * HttpOnly oturum çerezi + CSRF (JSON alanı / X-CSRF-Token).
+ * HttpOnly oturum: çerezde ham id, DB'de SHA-256 hash.
+ * Mutlak süre + boşta (idle) süre; CSRF + Origin (mutating).
  */
 final class AuthSession
 {
     public const COOKIE = 'tarifler_sid';
     public const CSRF_HEADER = 'HTTP_X_CSRF_TOKEN';
-    private const LIFETIME_SECONDS = 1_209_600; // 14 gün
+
+    private const ABSOLUTE_SECONDS = 1_209_600; // 14 gün
+    private const IDLE_SECONDS = 604_800; // 7 gün
 
     private static ?array $user = null;
-    private static ?string $sessionId = null;
+    /** Ham çerez değeri (hash değil) */
+    private static ?string $rawSessionId = null;
+    private static ?string $idHash = null;
     private static ?string $csrfToken = null;
     private static bool $booted = false;
 
@@ -28,7 +33,6 @@ final class AuthSession
     ) {
     }
 
-    /** İstek başında bir kez: çerezden oturum yükle. */
     public function boot(): void
     {
         if (self::$booted) {
@@ -36,33 +40,47 @@ final class AuthSession
         }
         self::$booted = true;
 
-        $sid = self::readCookie();
-        if ($sid === null) {
+        $raw = self::readCookie();
+        if ($raw === null) {
             return;
         }
 
-        $row = $this->sessions->findValid($sid);
+        $hash = self::hashId($raw);
+        $row = $this->sessions->findByHash($hash);
         if ($row === null) {
+            self::clearCookie();
+            return;
+        }
+
+        $now = time();
+        $created = strtotime($row['created_at'] . ' UTC') ?: 0;
+        $lastSeen = strtotime($row['last_seen_at'] . ' UTC') ?: 0;
+        $expires = strtotime($row['expires_at'] . ' UTC') ?: 0;
+
+        if ($now >= $expires || ($now - $created) > self::ABSOLUTE_SECONDS) {
+            $this->sessions->deleteByHash($hash);
+            self::clearCookie();
+            return;
+        }
+        if (($now - $lastSeen) > self::IDLE_SECONDS) {
+            $this->sessions->deleteByHash($hash);
             self::clearCookie();
             return;
         }
 
         $user = $this->users->findById((int) $row['user_id']);
         if ($user === null || (int) ($user['is_disabled'] ?? 0) === 1) {
-            $this->sessions->delete($sid);
+            $this->sessions->deleteAllForUser((int) $row['user_id']);
             self::clearCookie();
             return;
         }
 
-        self::$sessionId = $sid;
+        self::$rawSessionId = $raw;
+        self::$idHash = $hash;
         self::$csrfToken = (string) $row['csrf_token'];
-        self::$user = [
-            'id' => (int) $user['id'],
-            'username' => (string) $user['username'],
-        ];
+        self::$user = self::userPayload($user);
 
-        // Sliding expiry (günde bir kez yeterli; her istekte UPDATE maliyeti düşük tutulabilir)
-        $this->sessions->touchExpiry($sid, self::expiryUtc());
+        $this->sessions->touch($hash, gmdate('Y-m-d H:i:s'));
     }
 
     public function userId(): ?int
@@ -73,7 +91,7 @@ final class AuthSession
     }
 
     /**
-     * @return array{id:int,username:string}|null
+     * @return array{id:int,username:string,email:?string}|null
      */
     public function user(): ?array
     {
@@ -99,12 +117,16 @@ final class AuthSession
         return $user;
     }
 
-    /** Mutating isteklerde CSRF zorunlu (oturum varken). */
-    public function requireCsrf(): void
+    /** Mutating: CSRF + Origin (CORS_ORIGIN ile eşleşmeli). */
+    public function requireCsrfAndOrigin(): void
     {
         $this->boot();
-        if (self::$sessionId === null || self::$csrfToken === null) {
+        if (self::$idHash === null || self::$csrfToken === null) {
             throw new UnauthorizedException();
+        }
+
+        if (!self::originAllowed()) {
+            throw new ForbiddenException();
         }
 
         $sent = self::readCsrfHeader();
@@ -113,27 +135,52 @@ final class AuthSession
         }
     }
 
-    /**
-     * Yeni oturum açar (login/register). Eski çerez varsa silinir (fixation koruması).
-     *
-     * @return array{user: array{id:int,username:string}, csrf_token: string}
-     */
-    public function createForUser(int $userId, string $username): array
+    /** Geriye uyum: requireCsrf → CSRF+Origin */
+    public function requireCsrf(): void
     {
-        $old = self::readCookie();
-        if ($old !== null) {
-            $this->sessions->delete($old);
+        $this->requireCsrfAndOrigin();
+    }
+
+    /**
+     * @return array{user: array{id:int,username:string,email:?string}, csrf_token: string}
+     */
+    public function createForUser(int $userId, string $username, ?string $email = null): array
+    {
+        if (self::$idHash !== null) {
+            $this->sessions->deleteByHash(self::$idHash);
+        } else {
+            $old = self::readCookie();
+            if ($old !== null) {
+                $this->sessions->deleteByHash(self::hashId($old));
+            }
         }
 
-        $sid = bin2hex(random_bytes(32));
+        $raw = bin2hex(random_bytes(32));
+        $hash = self::hashId($raw);
         $csrf = bin2hex(random_bytes(32));
-        $this->sessions->create($sid, $userId, $csrf, self::expiryUtc());
-        self::setCookie($sid);
+        $now = gmdate('Y-m-d H:i:s');
+        $exp = gmdate('Y-m-d H:i:s', time() + self::ABSOLUTE_SECONDS);
+
+        $this->sessions->create($hash, $userId, $csrf, $now, $now, $exp);
+        self::setCookie($raw);
+
+        // email verilmediyse DB'den oku (reset / eski çağrılar)
+        if ($email === null) {
+            $row = $this->users->findById($userId);
+            $email = isset($row['email']) && is_string($row['email']) && $row['email'] !== ''
+                ? (string) $row['email']
+                : null;
+        }
 
         self::$booted = true;
-        self::$sessionId = $sid;
+        self::$rawSessionId = $raw;
+        self::$idHash = $hash;
         self::$csrfToken = $csrf;
-        self::$user = ['id' => $userId, 'username' => $username];
+        self::$user = [
+            'id' => $userId,
+            'username' => $username,
+            'email' => $email,
+        ];
 
         return [
             'user' => self::$user,
@@ -141,28 +188,94 @@ final class AuthSession
         ];
     }
 
+    /**
+     * @param array{id:int|string,username:string,email?:?string} $row
+     * @return array{id:int,username:string,email:?string}
+     */
+    private static function userPayload(array $row): array
+    {
+        $email = $row['email'] ?? null;
+        if (!is_string($email) || $email === '') {
+            $email = null;
+        }
+
+        return [
+            'id' => (int) $row['id'],
+            'username' => (string) $row['username'],
+            'email' => $email,
+        ];
+    }
+
     public function destroy(): void
     {
         $this->boot();
-        if (self::$sessionId !== null) {
-            $this->sessions->delete(self::$sessionId);
+        if (self::$idHash !== null) {
+            $this->sessions->deleteByHash(self::$idHash);
         }
         self::clearCookie();
         self::$user = null;
-        self::$sessionId = null;
+        self::$rawSessionId = null;
+        self::$idHash = null;
         self::$csrfToken = null;
         self::$booted = true;
     }
 
-    private static function expiryUtc(): string
+    public function destroyAllForCurrentUser(): void
     {
-        return gmdate('Y-m-d H:i:s', time() + self::LIFETIME_SECONDS);
+        $this->boot();
+        $uid = self::$user['id'] ?? null;
+        if ($uid !== null) {
+            $this->sessions->deleteAllForUser($uid);
+        }
+        self::clearCookie();
+        self::$user = null;
+        self::$rawSessionId = null;
+        self::$idHash = null;
+        self::$csrfToken = null;
+        self::$booted = true;
+    }
+
+    public static function hashId(string $rawSessionId): string
+    {
+        return hash('sha256', $rawSessionId);
+    }
+
+    public static function originAllowed(): bool
+    {
+        $expected = Config::get('CORS_ORIGIN', 'http://localhost:5173') ?? 'http://localhost:5173';
+        $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+        if (is_string($origin) && $origin !== '') {
+            return hash_equals($expected, $origin);
+        }
+
+        // Same-origin (proxy / aynı host) Origin olmayabilir — Referer host kontrolü
+        $referer = $_SERVER['HTTP_REFERER'] ?? '';
+        if (!is_string($referer) || $referer === '') {
+            // Yerel CLI/test: Origin yoksa reddet (güvenli varsayılan)
+            $env = strtolower(trim(Config::get('APP_ENV', 'local') ?? 'local'));
+            return $env === 'local' || $env === 'test';
+        }
+
+        $parts = parse_url($referer);
+        $exp = parse_url($expected);
+        if (!is_array($parts) || !is_array($exp)) {
+            return false;
+        }
+
+        $h1 = strtolower((string) ($parts['host'] ?? ''));
+        $h2 = strtolower((string) ($exp['host'] ?? ''));
+        $s1 = (string) ($parts['scheme'] ?? 'http');
+        $s2 = (string) ($exp['scheme'] ?? 'http');
+        $p1 = (int) ($parts['port'] ?? ($s1 === 'https' ? 443 : 80));
+        $p2 = (int) ($exp['port'] ?? ($s2 === 'https' ? 443 : 80));
+
+        return $h1 === $h2 && $s1 === $s2 && $p1 === $p2;
     }
 
     private static function readCookie(): ?string
     {
         $raw = $_COOKIE[self::COOKIE] ?? null;
-        if (!is_string($raw) || $raw === '' || preg_match('/^[a-f0-9]{64}$/', $raw) !== 1) {
+        if (!is_string($raw) || preg_match('/^[a-f0-9]{64}$/', $raw) !== 1) {
             return null;
         }
 
@@ -178,11 +291,10 @@ final class AuthSession
 
     private static function setCookie(string $sessionId): void
     {
-        $secure = self::cookieSecure();
         setcookie(self::COOKIE, $sessionId, [
-            'expires' => time() + self::LIFETIME_SECONDS,
+            'expires' => time() + self::ABSOLUTE_SECONDS,
             'path' => '/',
-            'secure' => $secure,
+            'secure' => self::cookieSecure(),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);
@@ -191,11 +303,10 @@ final class AuthSession
 
     private static function clearCookie(): void
     {
-        $secure = self::cookieSecure();
         setcookie(self::COOKIE, '', [
             'expires' => time() - 3600,
             'path' => '/',
-            'secure' => $secure,
+            'secure' => self::cookieSecure(),
             'httponly' => true,
             'samesite' => 'Lax',
         ]);

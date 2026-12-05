@@ -102,7 +102,8 @@ export function ImageLightbox({
           {title} fotoğrafı
         </h2>
 
-        <div className="mt-12 flex max-h-[85vh] w-full items-center justify-center sm:mt-10">
+        {/* Üst boşluk (kapat) + caption + güvenli alanlar için ~9rem bırak */}
+        <div className="mt-12 flex min-h-0 w-full flex-1 items-center justify-center sm:mt-10">
           {status === 'loading' ? (
             <div
               className="aspect-[4/3] w-full max-w-lg animate-pulse rounded-2xl bg-peach motion-reduce:animate-none"
@@ -123,7 +124,7 @@ export function ImageLightbox({
             src={src}
             alt={title}
             className={[
-              'max-h-[85vh] max-w-[95vw] rounded-2xl object-contain',
+              'max-h-[calc(100svh-9rem)] max-w-[95vw] rounded-2xl object-contain',
               status === 'ready' ? 'block' : 'pointer-events-none absolute h-px w-px opacity-0',
             ].join(' ')}
             onLoad={() => setStatus('ready')}
@@ -134,7 +135,7 @@ export function ImageLightbox({
         {caption ? (
           <p
             id={captionId}
-            className="mt-3 max-w-full truncate px-2 text-center text-sm font-extrabold text-paper"
+            className="mt-3 max-w-full shrink-0 break-words px-2 text-center text-sm font-extrabold text-paper line-clamp-2"
           >
             {caption}
           </p>

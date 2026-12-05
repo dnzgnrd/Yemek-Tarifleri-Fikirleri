@@ -94,9 +94,17 @@ export function LoginPage() {
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="login-password" className="text-sm font-extrabold text-ink">
-            Şifre
-          </label>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <label htmlFor="login-password" className="text-sm font-extrabold text-ink">
+              Şifre
+            </label>
+            <Link
+              to="/sifremi-unuttum"
+              className="text-xs font-extrabold text-tomato underline underline-offset-2"
+            >
+              Şifremi unuttum
+            </Link>
+          </div>
           <input
             id="login-password"
             type="password"

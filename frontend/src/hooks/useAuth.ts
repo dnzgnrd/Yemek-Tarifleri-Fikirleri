@@ -1,13 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  deleteAccount,
   fetchMe,
   loginUser,
   logoutUser,
   registerUser,
+  requestPasswordReset,
+  resetPassword,
+  updateEmail,
   type AuthUser,
 } from '@/lib/auth'
+import { clearAuthCaches } from '@/lib/registerPwa'
 
 export const AUTH_QUERY_KEY = ['auth', 'me'] as const
+
+function clearClientAuthState(
+  queryClient: ReturnType<typeof useQueryClient>,
+): void {
+  queryClient.setQueryData(AUTH_QUERY_KEY, null)
+  void queryClient.removeQueries({ queryKey: ['me'] })
+  clearAuthCaches()
+}
 
 export function useAuth() {
   const queryClient = useQueryClient()
@@ -22,13 +35,16 @@ export function useAuth() {
   const registerMutation = useMutation({
     mutationFn: ({
       username,
+      email,
       password,
     }: {
       username: string
+      email: string
       password: string
-    }) => registerUser(username, password),
+    }) => registerUser(username, email, password),
     onSuccess: (user) => {
       queryClient.setQueryData(AUTH_QUERY_KEY, user)
+      void queryClient.resetQueries({ queryKey: ['me', 'recipes'] })
     },
   })
 
@@ -42,13 +58,52 @@ export function useAuth() {
     }) => loginUser(username, password),
     onSuccess: (user) => {
       queryClient.setQueryData(AUTH_QUERY_KEY, user)
+      void queryClient.resetQueries({ queryKey: ['me', 'recipes'] })
     },
   })
 
   const logoutMutation = useMutation({
     mutationFn: logoutUser,
     onSuccess: () => {
-      queryClient.setQueryData(AUTH_QUERY_KEY, null)
+      clearClientAuthState(queryClient)
+    },
+  })
+
+  const deleteAccountMutation = useMutation({
+    mutationFn: (password: string) => deleteAccount(password),
+    onSuccess: () => {
+      clearClientAuthState(queryClient)
+    },
+  })
+
+  const forgotPasswordMutation = useMutation({
+    mutationFn: (email: string) => requestPasswordReset(email),
+  })
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: ({
+      token,
+      password,
+    }: {
+      token: string
+      password: string
+    }) => resetPassword(token, password),
+    onSuccess: (user) => {
+      queryClient.setQueryData(AUTH_QUERY_KEY, user)
+      void queryClient.resetQueries({ queryKey: ['me', 'recipes'] })
+    },
+  })
+
+  const updateEmailMutation = useMutation({
+    mutationFn: ({
+      email,
+      password,
+    }: {
+      email: string
+      password: string
+    }) => updateEmail(email, password),
+    onSuccess: (user) => {
+      queryClient.setQueryData(AUTH_QUERY_KEY, user)
     },
   })
 
@@ -59,6 +114,10 @@ export function useAuth() {
     register: registerMutation,
     login: loginMutation,
     logout: logoutMutation,
+    deleteAccount: deleteAccountMutation,
+    forgotPassword: forgotPasswordMutation,
+    resetPassword: resetPasswordMutation,
+    updateEmail: updateEmailMutation,
     refresh: () => queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY }),
   }
 }

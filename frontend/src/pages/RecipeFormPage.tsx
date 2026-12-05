@@ -4,13 +4,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal'
 import {
   RecipeFormFields,
   type RecipeFormShape,
 } from '@/components/RecipeFormFields'
 import type { UseFormReturn } from 'react-hook-form'
 import { useAuth } from '@/hooks/useAuth'
-import { ApiRequestError, createRecipe } from '@/lib/api'
+import { ApiRequestError, createRecipe, deleteRecipe } from '@/lib/api'
 import {
   buildRecipeFormData,
   type RecipeFormInput,
@@ -56,6 +57,11 @@ export function RecipeFormPage() {
   const abortRef = useRef<AbortController | null>(null)
   const pendingPayloadRef = useRef<FormData | null>(null)
 
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+
   const form = useForm<RecipeFormInput, unknown, RecipeFormValues>({
     resolver: zodResolver(recipeFormSchema),
     defaultValues: {
@@ -71,6 +77,7 @@ export function RecipeFormPage() {
       steps: [{ value: '' }],
       website: '',
       video: undefined,
+      cover_rotate: 0,
     },
     mode: 'onSubmit',
   })
@@ -104,7 +111,8 @@ export function RecipeFormPage() {
         onProgress: setUploadPercent,
       })
       await queryClient.invalidateQueries({ queryKey: ['recipes'] })
-      await queryClient.invalidateQueries({ queryKey: ['me', 'recipes'] })
+      // Kullanıcıya özel liste: cache’i sıfırla ki Tariflerim hemen görsün
+      await queryClient.resetQueries({ queryKey: ['me', 'recipes'] })
       setSuccess({ slug: result.slug, title })
     } catch (err) {
       if (err instanceof ApiRequestError) {
@@ -176,8 +184,34 @@ export function RecipeFormPage() {
   }
 
   if (success) {
+    const published = success
+
+    async function handleDeletePublished() {
+      setDeleting(true)
+      setDeleteError(null)
+      try {
+        await deleteRecipe(published.slug)
+        await queryClient.invalidateQueries({ queryKey: ['recipes'] })
+        await queryClient.invalidateQueries({ queryKey: ['me', 'recipes'] })
+        queryClient.removeQueries({ queryKey: ['recipe', published.slug] })
+        navigate('/tariflerim', { state: { toast: 'Tarif silindi' }, replace: true })
+      } catch (err) {
+        if (err instanceof ApiRequestError) {
+          setDeleteError(
+            err.status === 403
+              ? 'Bu işlem için yetkin yok veya tarif bulunamadı.'
+              : err.message || 'Silme başarısız.',
+          )
+        } else {
+          setDeleteError('Silme başarısız.')
+        }
+      } finally {
+        setDeleting(false)
+      }
+    }
+
     return (
-      <section className="mx-auto max-w-[520px] space-y-4 rounded-[28px] bg-paper p-6 shadow-candy">
+      <section className="mx-auto max-w-[520px] space-y-5 rounded-[28px] bg-paper p-6 shadow-candy">
         <Helmet>
           <title>Tarif yayınlandı | Tarifler</title>
         </Helmet>
@@ -185,24 +219,60 @@ export function RecipeFormPage() {
           Tarif yayınlandı
         </h1>
         <p className="text-ink-muted">
-          <strong className="text-ink">{success.title}</strong> hesabına bağlandı.
-          Düzenlemek için Tariflerim veya tarif sayfasını kullan.
+          <strong className="text-ink">{published.title}</strong> hesabına bağlandı.
         </p>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           <Link
-            to={`/tarif/${success.slug}`}
-            className="inline-flex min-h-10 items-center rounded-full bg-tomato px-4 text-sm font-extrabold text-paper hover:bg-tomato-dark"
+            to={`/tarif/${published.slug}`}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-tomato px-6 text-base font-extrabold text-paper shadow-btn-primary hover:bg-tomato-dark focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato sm:w-auto"
           >
             Tarife git
           </Link>
+          <Link
+            to={`/tarif/${published.slug}/duzenle`}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-saffron px-6 text-base font-extrabold text-ink shadow-candy hover:brightness-95 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato sm:w-auto"
+          >
+            Düzenle
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteConfirm('')
+              setDeleteError(null)
+              setDeleteOpen(true)
+            }}
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-berry px-6 text-base font-extrabold text-paper hover:opacity-90 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-berry sm:w-auto"
+          >
+            Sil
+          </button>
           <button
             type="button"
             onClick={() => navigate('/tariflerim')}
-            className="inline-flex min-h-10 items-center rounded-full px-4 text-sm font-extrabold text-ink underline underline-offset-2"
+            className="inline-flex min-h-12 w-full items-center justify-center rounded-full border-2 border-line bg-cream px-6 text-base font-extrabold text-ink hover:bg-paper focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato sm:w-auto"
           >
             Tariflerim
           </button>
         </div>
+
+        <ConfirmDeleteModal
+          open={deleteOpen}
+          title="Tarifi kaldır"
+          recipeTitle={published.title}
+          confirmValue={deleteConfirm}
+          onConfirmValueChange={setDeleteConfirm}
+          confirming={deleting}
+          error={deleteError}
+          onClose={() => {
+            if (!deleting) {
+              setDeleteOpen(false)
+              setDeleteConfirm('')
+              setDeleteError(null)
+            }
+          }}
+          onConfirm={() => {
+            void handleDeletePublished()
+          }}
+        />
       </section>
     )
   }
@@ -219,24 +289,71 @@ export function RecipeFormPage() {
 
       <header className="space-y-2">
         <h1 className="font-display text-[clamp(32px,6vw,44px)] font-semibold leading-tight text-ink">
-          Tarif ekle
+          Tarifini paylaş
         </h1>
         <p className="text-lg text-ink-muted">
           Mutfağından bir lezzet göster, herkes denesin. ({user.username})
         </p>
       </header>
 
-      <RecipeFormFields
-        form={form as unknown as UseFormReturn<RecipeFormShape>}
-        categories={categoryOptions}
-        onSubmit={onSubmit}
-        uploading={uploading}
-        uploadPercent={uploadPercent}
-        formError={formError}
-        networkFailed={networkFailed}
-        onCancelUpload={handleCancelUpload}
-        onRetry={handleRetry}
-      />
+      <form onSubmit={onSubmit} className="space-y-6" noValidate>
+        <RecipeFormFields
+          form={form as unknown as UseFormReturn<RecipeFormShape>}
+          categories={categoryOptions}
+          categoriesLoading={categoriesQuery.isLoading}
+          disabled={uploading}
+          mode="create"
+        />
+
+        {formError ? (
+          <div
+            className="rounded-[28px] border-2 border-berry/40 bg-berry/5 p-4 text-sm text-ink"
+            role="alert"
+          >
+            <p className="font-extrabold">{formError}</p>
+            {networkFailed ? (
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="mt-2 inline-flex min-h-11 items-center rounded-full bg-tomato px-4 py-2 font-extrabold text-paper hover:bg-tomato-dark"
+              >
+                Tekrar dene
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {uploading ? (
+          <div className="space-y-2 rounded-[28px] bg-paper p-4 shadow-candy">
+            <div className="flex items-center justify-between text-sm font-extrabold">
+              <span>Yükleniyor… {uploadPercent ?? 0}%</span>
+              <button
+                type="button"
+                onClick={handleCancelUpload}
+                className="text-tomato hover:text-tomato-dark"
+              >
+                İptal
+              </button>
+            </div>
+            <div className="h-3 overflow-hidden rounded-full bg-cream">
+              <div
+                className="h-full rounded-full bg-tomato transition-[width] duration-150"
+                style={{ width: `${uploadPercent ?? 0}%` }}
+              />
+            </div>
+          </div>
+        ) : null}
+
+        <div className="flex flex-wrap items-center gap-3 pb-4">
+          <button
+            type="submit"
+            disabled={uploading}
+            className="inline-flex min-h-12 items-center justify-center rounded-full bg-tomato px-9 py-4 text-[19px] font-extrabold text-paper shadow-btn-primary hover:bg-tomato-dark focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato disabled:opacity-60"
+          >
+            {uploading ? 'Yükleniyor…' : 'Tarifi paylaş'}
+          </button>
+        </div>
+      </form>
     </section>
   )
 }

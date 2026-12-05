@@ -12,6 +12,7 @@ const schema = z
       .string()
       .min(3, 'En az 3 karakter')
       .max(32, 'En fazla 32 karakter'),
+    email: z.string().email('Geçerli bir e-posta gir').max(254),
     password: z.string().min(8, 'Şifre en az 8 karakter olmalı').max(128),
     password2: z.string().min(1, 'Şifreyi tekrar gir'),
     website: z.string().optional(),
@@ -34,6 +35,7 @@ export function RegisterPage() {
     resolver: zodResolver(schema),
     defaultValues: {
       username: '',
+      email: '',
       password: '',
       password2: '',
       website: '',
@@ -48,13 +50,14 @@ export function RegisterPage() {
     try {
       await register.mutateAsync({
         username: values.username,
+        email: values.email,
         password: values.password,
       })
       navigate(from, { replace: true })
     } catch (err) {
       if (err instanceof ApiRequestError && err.fieldErrors) {
         for (const [key, msg] of Object.entries(err.fieldErrors)) {
-          if (key === 'username' || key === 'password') {
+          if (key === 'username' || key === 'password' || key === 'email') {
             form.setError(key, { message: msg })
           } else {
             form.setError('root', { message: msg })
@@ -79,7 +82,8 @@ export function RegisterPage() {
           Kayıt ol
         </h1>
         <p className="text-sm text-ink-muted">
-          Kullanıcı adı ve şifre ile hesap oluştur. E-posta gerekmez.
+          Kullanıcı adı, e-posta ve şifre ile hesap oluştur. E-posta şifre
+          sıfırlama için kullanılır.
         </p>
       </header>
 
@@ -111,6 +115,24 @@ export function RegisterPage() {
           {form.formState.errors.username && (
             <p className="text-sm text-tomato" role="alert">
               {form.formState.errors.username.message}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label htmlFor="reg-email" className="text-sm font-extrabold text-ink">
+            E-posta
+          </label>
+          <input
+            id="reg-email"
+            type="email"
+            autoComplete="email"
+            className="min-h-11 w-full rounded-2xl border border-line bg-cream px-3 text-ink focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-tomato"
+            {...form.register('email')}
+          />
+          {form.formState.errors.email && (
+            <p className="text-sm text-tomato" role="alert">
+              {form.formState.errors.email.message}
             </p>
           )}
         </div>

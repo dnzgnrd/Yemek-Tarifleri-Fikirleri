@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Resources;
 
 /**
- * Yorum API alanları. Asla: ip_hash, voter_hash, edit_token_hash
+ * Yorum API alanları. Asla: ip_hash, voter_hash
  */
 final class CommentResource
 {

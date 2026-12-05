@@ -8,7 +8,7 @@ use App\Services\CoverUploader;
 
 /**
  * Tarif API cevap alanlarını tek yerde seçer.
- * Asla: edit_token_hash, voter_hash, ip_hash, reporter_hash
+ * Asla: voter_hash, ip_hash, reporter_hash, password_hash
  */
 final class RecipeResource
 {

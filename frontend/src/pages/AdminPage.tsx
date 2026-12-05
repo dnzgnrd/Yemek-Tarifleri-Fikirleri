@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Helmet } from 'react-helmet-async'
 import { Link } from 'react-router-dom'
 import { useId, useState, type FormEvent } from 'react'
+import { BackButton } from '@/components/BackButton'
 import { ConfirmDeleteModal } from '@/components/ConfirmDeleteModal'
 import { Donut } from '@/components/icons/FoodIcons'
 import {
@@ -108,6 +109,9 @@ export function AdminPage() {
           <title>Admin | Tarifler</title>
           <meta name="robots" content="noindex, nofollow" />
         </Helmet>
+        <div className="mx-auto mb-4 w-full max-w-[420px]">
+          <BackButton fallback="/" />
+        </div>
         <div className="mx-auto w-full max-w-[420px] rounded-[28px] bg-paper p-6 shadow-candy">
           <div className="flex items-center gap-3">
             <Donut size={40} />
@@ -163,6 +167,7 @@ export function AdminPage() {
       </Helmet>
 
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+        <BackButton fallback="/" />
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-3xl font-semibold text-ink sm:text-4xl">
